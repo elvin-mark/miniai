@@ -1,0 +1,7 @@
+target/
+.git/
+.devcontainer/
+deploy/
+**/*.wav
+**/*.jpg
+**/*.png

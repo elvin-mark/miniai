@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="miniai WebAssembly Studio — 100% Client-Side In-Browser Neural Inference Engine.">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="color-scheme" content="dark">
+  <title>miniai — WebAssembly Studio (Zero Server)</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <style>
+    :root {
+      --bg-dark:    #121212;
+      --bg-card:    #18181b;
+      --bg-card-h:  #202024;
+      --bg-input:   #09090b;
+      --accent:     #fafafa;
+      --accent-h:   #ffffff;
+      --green:      #10b981;
+      --yellow:     #f59e0b;
+      --red:        #ef4444;
+      --purple:     #a855f7;
+      --cyan:       #06b6d4;
+      --text:       #fafafa;
+      --text-muted: #a1a1aa;
+      --border:     #27272a;
+      --radius:     10px;
+      --radius-sm:  6px;
+      --font-mono:  ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #121212;
+      background-image: radial-gradient(circle at 50% 0%, rgba(39, 39, 42, 0.45) 0%, rgba(18, 18, 18, 1) 80%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header.navbar {
+      background: rgba(18, 18, 18, 0.9);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.75rem;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-text h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      line-height: 1.2;
+    }
+
+    .badge-wasm {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-color-light);
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .brand-text .subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.38rem 0.8rem;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      transition: all 0.15s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: var(--bg-card-hover);
+      border-color: var(--border-color-light);
+    }
+
+    .nav-link.active {
+      color: #fafafa !important;
+      background: var(--bg-elevated);
+      border-color: var(--border-color-light);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    .nav-link svg, .icon-svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* ── Main Container ── */
+    main.container {
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      flex: 1;
+    }
+
+    /* ── Diagnostic / Telemetry Banner ── */
+    .diag-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.4rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .diag-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .diag-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .diag-value {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .status-dot.green { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.5); }
+    .status-dot.yellow { background: var(--yellow); }
+    .status-dot.red { background: var(--red); }
+
+    /* ── Two Column Studio Layout ── */
+    .studio-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .studio-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── Sidebar: Model Loading & Inspector ── */
+    .sidebar-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Drop Zone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.75rem 1rem;
+      text-align: center;
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.05);
+    }
+
+    .dropzone-icon {
+      font-size: 2.2rem;
+    }
+
+    .dropzone-text {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .dropzone-text strong {
+      color: var(--text);
+    }
+
+    .file-input-hidden {
+      display: none;
+    }
+
+    /* Preset list */
+    .divider-text {
+      text-align: center;
+      position: relative;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 0.75rem 0;
+    }
+    .divider-text::before, .divider-text::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 42%;
+      height: 1px;
+      background: var(--border);
+    }
+    .divider-text::before { left: 0; }
+    .divider-text::after { right: 0; }
+
+    .preset-btn {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      background: var(--bg-card-h);
+    }
+
+    /* Progress bar */
+    .progress-bar-container {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.75rem;
+      display: none;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* Model metadata spec */
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+
+    .spec-table tr {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .spec-table tr:last-child {
+      border-bottom: none;
+    }
+
+    .spec-table td {
+      padding: 0.4rem 0;
+    }
+    .spec-table td.label {
+      color: var(--text-muted);
+    }
+    .spec-table td.val {
+      text-align: right;
+      font-weight: 500;
+    }
+
+    .btn-unload {
+      width: 100%;
+      margin-top: 0.9rem;
+      padding: 0.5rem;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      font-size: 0.8rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .btn-unload:hover {
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    /* ── Main Workspace: Tasks ── */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .task-nav {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .task-tab-btn {
+      padding: 0.45rem 0.95rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .task-tab-btn:hover {
+      color: var(--text);
+      background: var(--bg-card-hover);
+      border-color: var(--border-color-light);
+    }
+
+    .task-tab-btn.active,
+    .task-tab-btn.active:hover {
+      background: #fafafa !important;
+      border-color: #ffffff !important;
+      color: #09090b !important;
+      font-weight: 700 !important;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .task-tab-btn.active svg {
+      stroke: #09090b !important;
+    }
+
+    .task-content {
+      display: none;
+    }
+    .task-content.active {
+      display: block;
+    }
+
+    /* Form Controls */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    textarea.form-control, input.form-control {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.75rem;
+      transition: border-color 0.15s;
+    }
+
+    textarea.form-control {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    textarea.form-control:focus, input.form-control:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .btn-run {
+      background: #fafafa;
+      color: #09090b !important;
+      border: 1px solid #ffffff;
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 1.3rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-run:hover:not(:disabled) {
+      background: #ffffff;
+      color: #09090b !important;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-run:disabled {
+      background: var(--bg-input);
+      color: var(--text-dim) !important;
+      border-color: var(--border);
+      opacity: 0.6;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .preset-pills-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .preset-pill-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .btn-preset-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 9999px;
+      padding: 0.28rem 0.75rem;
+      font-size: 0.76rem;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .btn-preset-pill:hover {
+      border-color: var(--border-color-light);
+      color: var(--text-main);
+      background: var(--bg-card-hover);
+    }
+
+    .btn-preset-pill.active,
+    .btn-preset-pill.active:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-color-light);
+      color: #fafafa !important;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .ranked-result-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.5rem;
+      transition: border-color 0.15s ease;
+    }
+
+    .ranked-result-card:hover {
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    .ranked-result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.35rem;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+    }
+
+    .similarity-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .similarity-badge.high {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .similarity-badge.medium {
+      background: rgba(59, 130, 246, 0.18);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .similarity-badge.low {
+      background: rgba(148, 163, 184, 0.15);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    /* Output Card */
+    .output-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.15rem;
+      min-height: 140px;
+      position: relative;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.6;
+    }
+
+    .output-card.placeholder {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* Real-Time Telemetry Bar */
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      margin-top: 0.75rem;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .telemetry-bar span strong {
+      color: var(--cyan);
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.5rem;
+      color: var(--text-muted);
+    }
+    .empty-state-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Footer */
+    footer.app-footer {
+      border-top: 1px solid var(--border);
+      padding: 1rem 1.75rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-dark);
+      margin-top: auto;
+    }
+
+    footer.app-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    @media (max-width: 768px) {
+      header.navbar {
+        padding: 0.65rem 0.9rem;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+      .brand-text h1 {
+        font-size: 0.98rem;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+      .brand-text .subtitle {
+        display: none;
+      }
+      .nav-actions {
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.15rem;
+        gap: 0.4rem;
+      }
+      .nav-link {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0.34rem 0.65rem;
+        font-size: 0.76rem;
+      }
+      main.container {
+        padding: 0.85rem 0.75rem;
+        gap: 1rem;
+        overflow-x: hidden;
+      }
+      .studio-layout > *,
+      .sidebar-panel,
+      .workspace {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .diag-banner {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 0.85rem 0.9rem;
+        gap: 0.75rem;
+      }
+      .diag-value {
+        font-size: 0.82rem;
+      }
+      .card {
+        padding: 1rem;
+      }
+      .task-nav {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.5rem;
+        gap: 0.4rem;
+      }
+      .task-tab-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0.42rem 0.75rem;
+        font-size: 0.78rem;
+      }
+      .preset-pills-bar {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.2rem;
+      }
+      .btn-preset-pill,
+      .preset-pill-label {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .controls-row {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.55rem;
+      }
+      .btn-run {
+        width: 100%;
+        justify-content: center;
+        padding: 0.65rem 1rem;
+      }
+      textarea.form-control,
+      input.form-control {
+        font-size: 16px;
+      }
+      .telemetry-bar {
+        flex-wrap: wrap;
+        gap: 0.6rem 1rem;
+      }
+      footer.app-footer {
+        flex-direction: column;
+        gap: 0.45rem;
+        text-align: center;
+        padding: 0.85rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .controls-row {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+      .diag-banner {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.6rem;
+        padding: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Inline SVG Sprite for Offline Zero-Dependency Icons -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    </symbol>
+    <symbol id="i-qa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </symbol>
+    <symbol id="i-embed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="12 2 2 7 12 12 22 7 12 2"></polyline>
+      <polyline points="2 17 12 22 22 17"></polyline>
+      <polyline points="2 12 12 17 22 12"></polyline>
+    </symbol>
+    <symbol id="i-vision" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </symbol>
+    <symbol id="i-arch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="3" y1="21" x2="21" y2="21"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+      <polyline points="5 6 12 3 19 6"></polyline>
+      <line x1="4" y1="10" x2="4" y2="21"></line>
+      <line x1="20" y1="10" x2="20" y2="21"></line>
+      <line x1="8" y1="14" x2="8" y2="17"></line>
+      <line x1="12" y1="14" x2="12" y2="17"></line>
+      <line x1="16" y1="14" x2="16" y2="17"></line>
+    </symbol>
+    <symbol id="i-wasm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+      <rect x="9" y="9" width="6" height="6"></rect>
+      <line x1="9" y1="1" x2="9" y2="4"></line>
+      <line x1="15" y1="1" x2="15" y2="4"></line>
+      <line x1="9" y1="20" x2="9" y2="23"></line>
+      <line x1="15" y1="20" x2="15" y2="23"></line>
+      <line x1="20" y1="9" x2="23" y2="9"></line>
+      <line x1="20" y1="15" x2="23" y2="15"></line>
+      <line x1="1" y1="9" x2="4" y2="9"></line>
+      <line x1="1" y1="15" x2="4" y2="15"></line>
+    </symbol>
+    <symbol id="i-docs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </symbol>
+  </svg>
+
+  <!-- Header -->
+  <header class="navbar">
+    <a href="/" class="brand" title="miniai Home">
+      <img src="logo.svg" alt="miniai Logo" class="brand-logo" width="36" height="36">
+      <div class="brand-text">
+        <h1>miniai <span class="badge-wasm">WASM Studio</span></h1>
+        <span class="subtitle">Zero-Dependency In-Browser Neural Inference</span>
+      </div>
+    </a>
+
+    <nav class="nav-actions">
+      <a href="/" class="nav-link">
+        <svg class="nav-icon" width="14" height="14"><use href="#i-chat"></use></svg>
+        <span>Main Studio</span>
+      </a>
+      <a href="/architectures" class="nav-link">
+        <svg class="nav-icon" width="14" height="14"><use href="#i-arch"></use></svg>
+        <span>Architectures</span>
+      </a>
+      <a href="/docs" class="nav-link">
+        <svg class="nav-icon" width="14" height="14"><use href="#i-docs"></use></svg>
+        <span>API Docs</span>
+      </a>
+      <a href="/wasm" class="nav-link active">
+        <svg class="nav-icon" width="14" height="14"><use href="#i-wasm"></use></svg>
+        <span>WASM Studio</span>
+      </a>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+
+    <!-- Diagnostic & Capability Banner -->
+    <section class="diag-banner" aria-label="WebAssembly Engine Diagnostics">
+      <div class="diag-item">
+        <span class="diag-label">Engine Core</span>
+        <div class="diag-value" id="diag-core">
+          <span class="status-dot yellow" id="dot-core"></span>
+          <span id="text-core">Loading Wasm...</span>
+        </div>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Vector SIMD</span>
+        <div class="diag-value" id="diag-simd">
+          <span class="status-dot green"></span>
+          <span>Wasm SIMD128</span>
+        </div>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Linear Memory</span>
+        <div class="diag-value" id="diag-mem">
+          <span id="text-mem">256 MB / Dynamic</span>
+        </div>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Privacy &amp; Network</span>
+        <div class="diag-value" style="color: var(--green);">
+          <span>🔒 0 KB Sent (Offline)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Studio Layout -->
+    <div class="studio-layout">
+
+      <!-- Left Sidebar: Model Loading & Spec -->
+      <aside class="sidebar-panel">
+        
+        <!-- Model Loader Card -->
+        <div class="card">
+          <h2 class="card-title">📦 Model Container (.miniai)</h2>
+
+          <!-- Drag and Drop Zone -->
+          <div class="dropzone" id="model-dropzone" tabindex="0" role="button" aria-label="Drop or select .miniai file">
+            <span class="dropzone-icon">📥</span>
+            <div class="dropzone-text">
+              <strong>Drop your model file here</strong><br>
+              or click to browse (.miniai)
+            </div>
+            <input type="file" id="file-input" class="file-input-hidden" accept=".miniai">
+          </div>
+
+          <div class="divider-text">OR PRESET SAMPLE</div>
+
+          <button type="button" class="preset-btn" id="btn-load-synthetic">
+            <span>Synthetic BERT (Test Container)</span>
+            <span class="badge-wasm">Load ↗</span>
+          </button>
+
+          <!-- Download / Load Progress Bar -->
+          <div class="progress-bar-container" id="load-progress-container">
+            <div class="progress-bar-fill" id="load-progress-fill"></div>
+          </div>
+          <div id="load-status-msg" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.4rem; text-align: center;"></div>
+        </div>
+
+        <!-- Loaded Model Inspector Card (Hidden until model loaded) -->
+        <div class="card" id="card-model-inspector" style="display: none;">
+          <h2 class="card-title">
+            <span>🧠 Model Inspector</span>
+            <span class="badge-wasm" id="model-arch-badge">BERT</span>
+          </h2>
+
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <td class="label">Architecture</td>
+                <td class="val" id="spec-arch">-</td>
+              </tr>
+              <tr>
+                <td class="label">Hidden Dim</td>
+                <td class="val" id="spec-dim">-</td>
+              </tr>
+              <tr>
+                <td class="label">Layers / Heads</td>
+                <td class="val" id="spec-layers-heads">-</td>
+              </tr>
+              <tr>
+                <td class="label">Vocab Size</td>
+                <td class="val" id="spec-vocab">-</td>
+              </tr>
+              <tr>
+                <td class="label">Container Size</td>
+                <td class="val" id="spec-size">-</td>
+              </tr>
+              <tr>
+                <td class="label">KV Cache Mode</td>
+                <td class="val" id="spec-kv">-</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <button type="button" class="btn-unload" id="btn-unload-model">Unload Model from Memory</button>
+        </div>
+
+      </aside>
+
+      <!-- Right Main Workspace: Inference Testing -->
+      <section class="workspace">
+
+        <!-- Task Selector Tabs -->
+        <div class="task-nav" role="tablist">
+          <button type="button" class="task-tab-btn active" data-task="tab-text-gen">
+            <svg class="icon-svg" width="15" height="15"><use href="#i-chat"></use></svg>
+            <span>Text Generation</span>
+          </button>
+          <button type="button" class="task-tab-btn" data-task="tab-search">
+            <svg class="icon-svg" width="15" height="15"><use href="#i-search"></use></svg>
+            <span>Semantic Search</span>
+          </button>
+          <button type="button" class="task-tab-btn" data-task="tab-qa">
+            <svg class="icon-svg" width="15" height="15"><use href="#i-qa"></use></svg>
+            <span>Question Answering</span>
+          </button>
+          <button type="button" class="task-tab-btn" data-task="tab-embed">
+            <svg class="icon-svg" width="15" height="15"><use href="#i-embed"></use></svg>
+            <span>Vector Similarity</span>
+          </button>
+          <button type="button" class="task-tab-btn" data-task="tab-vision">
+            <svg class="icon-svg" width="15" height="15"><use href="#i-vision"></use></svg>
+            <span>Vision Classifier</span>
+          </button>
+        </div>
+
+        <!-- Task 1: Text Generation (LLM / Causal) -->
+        <div class="card task-content active" id="tab-text-gen">
+          <h2 class="card-title">Autoregressive Generation (SmolLM2 / LLaMA / GPT-2)</h2>
+          
+          <div class="form-group">
+            <label class="form-label" for="prompt-input">Prompt</label>
+            <textarea id="prompt-input" class="form-control" placeholder="Enter a prompt to generate text client-side... (e.g. 'Hello, miniai!')">The capital of France is</textarea>
+          </div>
+
+          <div class="controls-row">
+            <div>
+              <label class="form-label" for="param-tokens">Max Tokens</label>
+              <input type="number" id="param-tokens" class="form-control" value="64" min="1" max="512">
+            </div>
+            <div>
+              <label class="form-label" for="param-temp">Temperature</label>
+              <input type="number" id="param-temp" class="form-control" value="0.7" step="0.1" min="0" max="2.0">
+            </div>
+            <div>
+              <label class="form-label" for="param-topp">Top-P</label>
+              <input type="number" id="param-topp" class="form-control" value="0.9" step="0.05" min="0" max="1.0">
+            </div>
+          </div>
+
+          <button type="button" class="btn-run" id="btn-generate" disabled>
+            <svg class="icon-svg" width="14" height="14"><use href="#i-chat"></use></svg>
+            <span>Run In-Browser Inference</span>
+          </button>
+
+          <div style="margin-top: 1.25rem;">
+            <div class="form-label">Streaming Response</div>
+            <div class="output-card placeholder" id="gen-output">Output will appear here token-by-token in real time...</div>
+            <div class="telemetry-bar">
+              <span>Tokens: <strong id="tele-tokens">0</strong></span>
+              <span>Speed: <strong id="tele-speed">0.0 tok/s</strong></span>
+              <span>Elapsed: <strong id="tele-time">0 ms</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 2: Semantic Search & Document Corpus (BERT / ModernBERT / EmbeddingGemma) -->
+        <div class="card task-content" id="tab-search">
+          <h2 class="card-title">In-Browser Vector Search &amp; Document Corpus</h2>
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Embed each document in your browser memory and rank the corpus against the query via vector cosine similarity. Zero server roundtrips.
+          </p>
+
+          <div class="preset-pills-bar">
+            <span class="preset-pill-label">Corpus Presets:</span>
+            <button type="button" class="btn-preset-pill active" data-preset="tech_nature_food">Tech / Nature / Food</button>
+            <button type="button" class="btn-preset-pill" data-preset="customer_support">Support FAQ</button>
+            <button type="button" class="btn-preset-pill" data-preset="space_science">Space &amp; Physics</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="corpus-input">Document Corpus <span style="font-weight:normal; opacity:0.8;">(one document per line)</span></label>
+            <textarea id="corpus-input" class="form-control" rows="7" placeholder="Enter documents to index (one per line)..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="search-query-input">Semantic Search Query</label>
+            <input type="text" id="search-query-input" class="form-control" value="How do artificial neural networks learn from data?">
+          </div>
+
+          <button type="button" class="btn-run" id="btn-search-corpus" disabled>
+            <svg class="icon-svg" width="14" height="14"><use href="#i-search"></use></svg>
+            <span>Search Corpus Client-Side</span>
+          </button>
+
+          <div style="margin-top: 1.25rem;">
+            <div class="form-label">Ranked Search Results</div>
+            <div id="search-results-list">
+              <div class="output-card placeholder" id="search-empty-msg">Index the corpus to view ranked semantic matches...</div>
+            </div>
+            <div class="telemetry-bar" id="search-telemetry" style="display: none;">
+              <span>Documents: <strong id="tele-search-docs">0</strong></span>
+              <span>Vector Dim: <strong id="tele-search-dim">0</strong></span>
+              <span>Latency: <strong id="tele-search-time">0 ms</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 3: Question Answering (DistilBERT SQuAD / BERT) -->
+        <div class="card task-content" id="tab-qa">
+          <h2 class="card-title">Extractive Question Answering (DistilBERT SQuAD)</h2>
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Predict start and end token span logits over the context passage to pinpoint the answer entirely in WebAssembly.
+          </p>
+
+          <div class="preset-pills-bar">
+            <span class="preset-pill-label">Context Presets:</span>
+            <button type="button" class="btn-preset-pill active" data-qa-preset="apollo">🌕 Apollo 11</button>
+            <button type="button" class="btn-preset-pill" data-qa-preset="turing">💻 Alan Turing</button>
+            <button type="button" class="btn-preset-pill" data-qa-preset="miniai">⚡ miniai</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="qa-context-input">Context Passage</label>
+            <textarea id="qa-context-input" class="form-control" rows="5">The Apollo 11 mission landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969. Michael Collins piloted the command module Columbia in lunar orbit while they were on the surface.</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="qa-question-input">Question</label>
+            <input type="text" id="qa-question-input" class="form-control" value="Who piloted the command module Columbia?">
+          </div>
+
+          <button type="button" class="btn-run" id="btn-run-qa" disabled>
+            <svg class="icon-svg" width="14" height="14"><use href="#i-qa"></use></svg>
+            <span>Extract Answer</span>
+          </button>
+
+          <div style="margin-top: 1.25rem;">
+            <div class="form-label">Extracted Answer</div>
+            <div class="output-card placeholder" id="qa-output">Answer extracted directly from the passage will appear here...</div>
+            <div class="telemetry-bar" id="qa-telemetry" style="display: none;">
+              <span>Context Tokens: <strong id="tele-qa-tokens">0</strong></span>
+              <span>Latency: <strong id="tele-qa-time">0 ms</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 4: Sentence Embeddings & Similarity (BERT / ModernBERT) -->
+        <div class="card task-content" id="tab-embed">
+          <h2 class="card-title">Semantic Embeddings &amp; Cosine Similarity</h2>
+
+          <div class="form-group">
+            <label class="form-label" for="embed-text-a">Sentence A</label>
+            <input type="text" id="embed-text-a" class="form-control" value="miniai is a fast zero-dependency inference engine.">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="embed-text-b">Sentence B</label>
+            <input type="text" id="embed-text-b" class="form-control" value="A high-performance C neural network runtime without dependencies.">
+          </div>
+
+          <button type="button" class="btn-run" id="btn-calc-similarity" disabled>
+            <svg class="icon-svg" width="14" height="14"><use href="#i-embed"></use></svg>
+            <span>Compute Cosine Similarity</span>
+          </button>
+
+          <div style="margin-top: 1.25rem;">
+            <div class="form-label">Embedding Comparison</div>
+            <div class="output-card" id="embed-output">
+              Click 'Compute Cosine Similarity' to extract normalized 384/768-d vectors and compute cosine distance.
+            </div>
+          </div>
+        </div>
+
+        <!-- Task 5: Vision Classification (ViT) -->
+        <div class="card task-content" id="tab-vision">
+          <h2 class="card-title">Vision Transformer Image Classification (ViT)</h2>
+
+          <div class="form-group">
+            <label class="form-label">Select Image (JPEG, PNG, BMP)</label>
+            <input type="file" id="vision-file-input" class="form-control" accept="image/*">
+          </div>
+
+          <button type="button" class="btn-run" id="btn-classify" disabled>
+            <svg class="icon-svg" width="14" height="14"><use href="#i-vision"></use></svg>
+            <span>Classify Image</span>
+          </button>
+
+          <div style="margin-top: 1.25rem;">
+            <div class="form-label">Top Predicted Classes</div>
+            <div class="output-card placeholder" id="vision-output">Upload an image and run classification to view predictions...</div>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <span>miniai — Zero-Dependency C17 Inference Engine</span>
+    <span>WebAssembly Target: <code>wasm32-emscripten</code> (SIMD128)</span>
+  </footer>
+
+  <!-- WebAssembly Runtime & Wrapper -->
+  <script src="/build/wasm/miniai.js"></script>
+  <script type="module">
+    import { MiniAI } from './miniai-wasm.js';
+
+    let wasmEngine = null;
+    let activeModel = null;
+
+    // DOM Elements
+    const dotCore = document.getElementById('dot-core');
+    const textCore = document.getElementById('text-core');
+    const textMem = document.getElementById('text-mem');
+    const dropzone = document.getElementById('model-dropzone');
+    const fileInput = document.getElementById('file-input');
+    const loadProgressContainer = document.getElementById('load-progress-container');
+    const loadProgressFill = document.getElementById('load-progress-fill');
+    const loadStatusMsg = document.getElementById('load-status-msg');
+
+    const cardInspector = document.getElementById('card-model-inspector');
+    const specArch = document.getElementById('spec-arch');
+    const specDim = document.getElementById('spec-dim');
+    const specLayersHeads = document.getElementById('spec-layers-heads');
+    const specVocab = document.getElementById('spec-vocab');
+    const specSize = document.getElementById('spec-size');
+    const specKv = document.getElementById('spec-kv');
+    const modelArchBadge = document.getElementById('model-arch-badge');
+    const btnUnload = document.getElementById('btn-unload-model');
+
+    const btnGenerate = document.getElementById('btn-generate');
+    const promptInput = document.getElementById('prompt-input');
+    const paramTokens = document.getElementById('param-tokens');
+    const paramTemp = document.getElementById('param-temp');
+    const paramTopP = document.getElementById('param-topp');
+    const genOutput = document.getElementById('gen-output');
+    const teleTokens = document.getElementById('tele-tokens');
+    const teleSpeed = document.getElementById('tele-speed');
+    const teleTime = document.getElementById('tele-time');
+
+    const btnCalcSimilarity = document.getElementById('btn-calc-similarity');
+    const embedTextA = document.getElementById('embed-text-a');
+    const embedTextB = document.getElementById('embed-text-b');
+    const embedOutput = document.getElementById('embed-output');
+
+    const btnClassify = document.getElementById('btn-classify');
+    const visionFileInput = document.getElementById('vision-file-input');
+    const visionOutput = document.getElementById('vision-output');
+
+    // Semantic Search & Document Corpus DOM Elements
+    const btnSearchCorpus = document.getElementById('btn-search-corpus');
+    const corpusInput = document.getElementById('corpus-input');
+    const searchQueryInput = document.getElementById('search-query-input');
+    const searchResultsList = document.getElementById('search-results-list');
+    const searchEmptyMsg = document.getElementById('search-empty-msg');
+    const searchTelemetry = document.getElementById('search-telemetry');
+    const teleSearchDocs = document.getElementById('tele-search-docs');
+    const teleSearchDim = document.getElementById('tele-search-dim');
+    const teleSearchTime = document.getElementById('tele-search-time');
+
+    // Question Answering DOM Elements
+    const btnRunQa = document.getElementById('btn-run-qa');
+    const qaContextInput = document.getElementById('qa-context-input');
+    const qaQuestionInput = document.getElementById('qa-question-input');
+    const qaOutput = document.getElementById('qa-output');
+    const qaTelemetry = document.getElementById('qa-telemetry');
+    const teleQaTokens = document.getElementById('tele-qa-tokens');
+    const teleQaTime = document.getElementById('tele-qa-time');
+
+    // Semantic Search Presets Data
+    const SEARCH_PRESETS = {
+      tech_nature_food: {
+        query: 'How do artificial neural networks learn from data?',
+        docs: [
+          'Deep neural networks and backpropagation optimize model weights for AI.',
+          'Transformers and multi-head attention mechanisms power modern language models.',
+          'GPU clusters accelerate tensor computations for deep learning training.',
+          'The dense rainforest canopy provides shelter for diverse tropical wildlife.',
+          'Alpine glaciers are slowly melting due to shifting climate temperatures.',
+          'The majestic bald eagle nests in high pine trees near mountain lakes.',
+          'Freshly baked sourdough bread with a crispy golden crust and rich aroma.',
+          'Handmade Italian pasta tossed in extra virgin olive oil, garlic, and basil.',
+          'Traditional slow-simmered Japanese ramen broth with tender pork and scallions.',
+          'Quantum computing utilizes superposition and entanglement to solve hard problems.',
+          'Coral reefs support vibrant marine biodiversity across tropical ocean waters.',
+          'Artisanal espresso brewed with roasted Arabica coffee beans and velvety crema.'
+        ]
+      },
+      customer_support: {
+        query: 'I want my money back for a purchase',
+        docs: [
+          'How do I request a full refund for an order placed within the last 30 days?',
+          'Where can I track the shipping status and estimated delivery time of my package?',
+          'My discount promo code is not applying correctly during checkout.',
+          'How do I update my credit card payment details and billing address?',
+          'Can I exchange an item for a different size or color before it ships?',
+          'The tracking number says delivered but I have not received my package yet.',
+          'How do I cancel an active subscription before the next renewal date?',
+          'What are the international shipping rates and estimated customs duties?',
+          'Do you offer gift wrapping and personalized greeting cards with orders?',
+          'I received a damaged item in my parcel and would like a free replacement.'
+        ]
+      },
+      space_science: {
+        query: 'telescopes discovering distant stars and galaxies',
+        docs: [
+          'Black holes warp spacetime so intensely that not even light can escape.',
+          'The James Webb Space Telescope observes the earliest galaxies formed after the Big Bang.',
+          'Mars rovers search for signs of past microbial life in ancient Martian riverbeds.',
+          'Supernovae enrich interstellar gas clouds with heavy elements like carbon and iron.',
+          'The Hubble Space Telescope mapped the accelerating expansion of the universe.',
+          'Radio telescopes detected mysterious repeating fast radio bursts from deep space.',
+          'Jupiter\'s moon Europa may harbor a deep liquid ocean beneath its icy surface crust.',
+          'Exoplanet atmospheric spectroscopy helps astronomers search for biosignatures.'
+        ]
+      }
+    };
+
+    // Question Answering Presets Data
+    const QA_PRESETS = {
+      apollo: {
+        context: 'The Apollo 11 mission landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969. Michael Collins piloted the command module Columbia in lunar orbit while they were on the surface.',
+        question: 'Who piloted the command module Columbia?'
+      },
+      turing: {
+        context: 'Alan Turing was an English mathematician and computer scientist. During the Second World War, he played a crucial role in cracking intercepted coded messages at Bletchley Park, enabling the Allies to defeat the Axis powers.',
+        question: 'Where did Alan Turing help crack intercepted coded messages?'
+      },
+      miniai: {
+        context: 'miniai is a high-performance zero-dependency C17 inference engine. It runs transformers, speech recognition, image classification, and multimodal embeddings on commodity CPUs with high numerical fidelity.',
+        question: 'What is miniai written in?'
+      }
+    };
+
+    // Initialize Default Corpus
+    if (corpusInput) {
+      corpusInput.value = SEARCH_PRESETS.tech_nature_food.docs.join('\n');
+    }
+
+    // Initialize WASM Module
+    async function initEngine() {
+      try {
+        wasmEngine = await MiniAI.init({
+          locateFile: (path) => `/build/wasm/${path}`
+        });
+        dotCore.className = 'status-dot green';
+        textCore.textContent = 'Engine Ready';
+        if (wasmEngine.wasm && wasmEngine.wasm.HEAPU8) {
+          const mb = (wasmEngine.wasm.HEAPU8.byteLength / (1024 * 1024)).toFixed(0);
+          textMem.textContent = `${mb} MB Allocated`;
+        }
+      } catch (err) {
+        dotCore.className = 'status-dot red';
+        textCore.textContent = 'Init Failed';
+        console.error('WASM initialization error:', err);
+      }
+    }
+
+    // Set model in UI
+    function setModel(model, filename, sizeBytes) {
+      if (activeModel) {
+        activeModel.destroy();
+      }
+      activeModel = model;
+
+      const info = model.getInfo();
+      cardInspector.style.display = 'block';
+      specArch.textContent = `${info.archName.toUpperCase()} (ID: ${info.arch})`;
+      specDim.textContent = `${info.hiddenDim} hidden`;
+      specLayersHeads.textContent = `${info.numLayers}L / ${info.numHeads}H`;
+      specVocab.textContent = `${info.vocabSize.toLocaleString()} tokens`;
+      specSize.textContent = `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`;
+      specKv.textContent = info.kvDtype === 1 ? 'Q8_0' : 'F32';
+      modelArchBadge.textContent = info.archName.toUpperCase();
+
+      btnGenerate.disabled = false;
+      btnSearchCorpus.disabled = false;
+      btnRunQa.disabled = false;
+      btnCalcSimilarity.disabled = false;
+      btnClassify.disabled = false;
+
+      loadStatusMsg.textContent = `Loaded ${filename} (${(sizeBytes / (1024 * 1024)).toFixed(2)} MB)`;
+      loadProgressContainer.style.display = 'none';
+    }
+
+    // Unload model
+    function unloadModel() {
+      if (activeModel) {
+        activeModel.destroy();
+        activeModel = null;
+      }
+      cardInspector.style.display = 'none';
+      btnGenerate.disabled = true;
+      btnSearchCorpus.disabled = true;
+      btnRunQa.disabled = true;
+      btnCalcSimilarity.disabled = true;
+      btnClassify.disabled = true;
+      loadStatusMsg.textContent = 'Model unloaded';
+    }
+
+    btnUnload.addEventListener('click', unloadModel);
+
+    // Handle File Drop & Selection
+    async function handleFile(file) {
+      if (!wasmEngine) return;
+      loadStatusMsg.textContent = `Reading ${file.name}...`;
+      loadProgressContainer.style.display = 'block';
+      loadProgressFill.style.width = '30%';
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          loadProgressFill.style.width = '70%';
+          loadStatusMsg.textContent = `Mapping ${file.name} to WASM heap...`;
+          const buffer = e.target.result;
+          const model = wasmEngine.loadModelFromBuffer(buffer);
+          loadProgressFill.style.width = '100%';
+          setModel(model, file.name, buffer.byteLength);
+        } catch (err) {
+          loadStatusMsg.textContent = `Error: ${err.message}`;
+          loadProgressContainer.style.display = 'none';
+          console.error(err);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    // Preset button (Load synthetic BERT)
+    document.getElementById('btn-load-synthetic').addEventListener('click', async () => {
+      if (!wasmEngine) return;
+      loadProgressContainer.style.display = 'block';
+      loadProgressFill.style.width = '20%';
+      loadStatusMsg.textContent = 'Fetching synthetic model...';
+
+      try {
+        const model = await wasmEngine.loadModelFromUrl('/models/synthetic/synthetic_bert_f32.miniai', {
+          onProgress: (loaded, total) => {
+            if (total) loadProgressFill.style.width = `${(loaded / total * 100).toFixed(0)}%`;
+          }
+        });
+        setModel(model, 'synthetic_bert_f32.miniai', 332232);
+      } catch (err) {
+        loadStatusMsg.textContent = `Error fetching preset: ${err.message}`;
+        loadProgressContainer.style.display = 'none';
+      }
+    });
+
+    // Task Tab Navigation
+    document.querySelectorAll('.task-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.task-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.task-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.task).classList.add('active');
+      });
+    });
+
+    // Text Generation Action
+    btnGenerate.addEventListener('click', async () => {
+      if (!activeModel) return;
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+
+      btnGenerate.disabled = true;
+      genOutput.classList.remove('placeholder');
+      genOutput.textContent = '';
+      teleTokens.textContent = '0';
+      teleSpeed.textContent = '0.0 tok/s';
+      teleTime.textContent = '0 ms';
+
+      const maxTokens = parseInt(paramTokens.value) || 64;
+      const temperature = parseFloat(paramTemp.value) || 0.7;
+      const topP = parseFloat(paramTopP.value) || 0.9;
+
+      let tokenCount = 0;
+      const t0 = performance.now();
+
+      try {
+        await activeModel.generate(prompt, {
+          maxTokens,
+          temperature,
+          topP,
+          onToken: (piece) => {
+            tokenCount++;
+            genOutput.textContent += piece;
+            const elapsed = performance.now() - t0;
+            const speed = (tokenCount / (elapsed / 1000)).toFixed(1);
+            teleTokens.textContent = tokenCount;
+            teleSpeed.textContent = `${speed} tok/s`;
+            teleTime.textContent = `${Math.round(elapsed)} ms`;
+            return true;
+          }
+        });
+      } catch (err) {
+        genOutput.textContent += `\n[Inference Error: ${err.message}]`;
+      } finally {
+        btnGenerate.disabled = false;
+      }
+    });
+
+    // Cosine Similarity Function
+    function cosineSim(a, b) {
+      let dot = 0, normA = 0, normB = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        normA += a[i] * a[i];
+        normB += b[i] * b[i];
+      }
+      return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
+    // Embeddings & Similarity Action
+    btnCalcSimilarity.addEventListener('click', () => {
+      if (!activeModel) return;
+      const a = embedTextA.value.trim();
+      const b = embedTextB.value.trim();
+      if (!a || !b) return;
+
+      try {
+        const t0 = performance.now();
+        const vecA = activeModel.embed(a);
+        const vecB = activeModel.embed(b);
+        const elapsed = (performance.now() - t0).toFixed(2);
+        const sim = cosineSim(vecA, vecB);
+
+        embedOutput.innerHTML = `
+<strong>Cosine Similarity:</strong> ${(sim * 100).toFixed(2)}% (Score: ${sim.toFixed(4)})
+<br><strong>Latency:</strong> ${elapsed} ms
+<br><strong>Vector Dimension:</strong> ${vecA.length}
+<br><br>
+<strong>Vector A Preview (first 8 floats):</strong>
+<code>[${Array.from(vecA.slice(0, 8)).map(v => v.toFixed(4)).join(', ')}...]</code>
+<br><br>
+<strong>Vector B Preview (first 8 floats):</strong>
+<code>[${Array.from(vecB.slice(0, 8)).map(v => v.toFixed(4)).join(', ')}...]</code>
+        `;
+      } catch (err) {
+        embedOutput.textContent = `Embedding Error: ${err.message}`;
+      }
+    });
+
+    // Vision Classification Action
+    btnClassify.addEventListener('click', async () => {
+      if (!activeModel || !visionFileInput.files.length) {
+        alert('Please select an image file first.');
+        return;
+      }
+
+      const file = visionFileInput.files[0];
+      const buffer = new Uint8Array(await file.arrayBuffer());
+
+      try {
+        const t0 = performance.now();
+        const results = activeModel.classify(buffer, 5);
+        const elapsed = (performance.now() - t0).toFixed(2);
+
+        const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        visionOutput.classList.remove('placeholder');
+        visionOutput.innerHTML = `<strong>Inference Latency:</strong> ${elapsed} ms<br><br>` +
+          results.map((r, i) => `
+            <div style="margin-bottom: 0.5rem;">
+              <strong>#${i + 1} ${escHtml(r.label)}</strong> (Class ID: ${r.classId}) — ${(r.score * 100).toFixed(2)}%
+              <div style="width: 100%; height: 6px; background: var(--bg-input); border-radius: 4px; overflow: hidden; margin-top: 2px;">
+                <div style="width: ${(r.score * 100).toFixed(1)}%; height: 100%; background: var(--accent);"></div>
+              </div>
+            </div>
+          `).join('');
+      } catch (err) {
+        visionOutput.textContent = `Vision Error: ${err.message}`;
+      }
+    });
+
+    // Semantic Search Presets Event Handlers
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const presetKey = btn.dataset.preset;
+        const preset = SEARCH_PRESETS[presetKey];
+        if (preset) {
+          corpusInput.value = preset.docs.join('\n');
+          searchQueryInput.value = preset.query;
+        }
+      });
+    });
+
+    // Question Answering Presets Event Handlers
+    document.querySelectorAll('[data-qa-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-qa-preset]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const presetKey = btn.dataset.qaPreset;
+        const preset = QA_PRESETS[presetKey];
+        if (preset) {
+          qaContextInput.value = preset.context;
+          qaQuestionInput.value = preset.question;
+        }
+      });
+    });
+
+    // Semantic Search & Document Corpus Execution
+    btnSearchCorpus.addEventListener('click', async () => {
+      if (!activeModel) return;
+      const rawCorpus = corpusInput.value.trim();
+      const docs = rawCorpus.split('\n').map(d => d.trim()).filter(Boolean);
+      if (docs.length < 2) {
+        alert('Please enter at least 2 documents in the corpus.');
+        return;
+      }
+
+      const query = searchQueryInput.value.trim();
+      if (!query) {
+        alert('Please enter a semantic search query.');
+        return;
+      }
+
+      btnSearchCorpus.disabled = true;
+      searchEmptyMsg.style.display = 'none';
+      searchResultsList.innerHTML = '<div class="output-card placeholder">Embedding documents client-side & computing similarity matrix...</div>';
+
+      try {
+        const t0 = performance.now();
+
+        // 1. Compute vector embeddings for all documents in memory
+        const docVectors = [];
+        for (let i = 0; i < docs.length; i++) {
+          docVectors.push(activeModel.embed(docs[i]));
+        }
+
+        // 2. Compute vector embedding for query
+        const queryVector = activeModel.embed(query);
+
+        // 3. Compute cosine similarities
+        const ranked = [];
+        for (let i = 0; i < docs.length; i++) {
+          const sim = cosineSim(queryVector, docVectors[i]);
+          ranked.push({ doc: docs[i], score: sim, index: i });
+        }
+
+        // 4. Sort descending by similarity
+        ranked.sort((a, b) => b.score - a.score);
+
+        const elapsed = (performance.now() - t0).toFixed(1);
+        const dim = queryVector.length;
+
+        const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        // Render ranked results
+        searchResultsList.innerHTML = ranked.map((r, rank) => {
+          let badgeClass = 'low';
+          if (r.score >= 0.7) badgeClass = 'high';
+          else if (r.score >= 0.4) badgeClass = 'medium';
+
+          return `
+            <div class="ranked-result-card">
+              <div class="ranked-result-header">
+                <span style="font-weight: 600; color: var(--text);">#${rank + 1} &bull; Document ${r.index + 1}</span>
+                <span class="similarity-badge ${badgeClass}">${(r.score * 100).toFixed(1)}% match (${r.score.toFixed(4)})</span>
+              </div>
+              <div style="font-size: 0.88rem; color: var(--text); line-height: 1.5;">${escHtml(r.doc)}</div>
+              <div style="width: 100%; height: 4px; background: var(--bg-input); border-radius: 2px; overflow: hidden; margin-top: 6px;">
+                <div style="width: ${Math.max(0, Math.min(100, r.score * 100)).toFixed(1)}%; height: 100%; background: ${badgeClass === 'high' ? '#10b981' : badgeClass === 'medium' ? 'var(--accent)' : '#64748b'};"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        searchTelemetry.style.display = 'flex';
+        teleSearchDocs.textContent = docs.length;
+        teleSearchDim.textContent = `${dim}-d`;
+        teleSearchTime.textContent = `${Math.round(elapsed)} ms`;
+
+      } catch (err) {
+        const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        searchResultsList.innerHTML = `<div class="output-card" style="color: #ef4444;">Search Error: ${escHtml(err.message)}</div>`;
+      } finally {
+        btnSearchCorpus.disabled = false;
+      }
+    });
+
+    // Question Answering Execution
+    btnRunQa.addEventListener('click', () => {
+      if (!activeModel) return;
+      const context = qaContextInput.value.trim();
+      const question = qaQuestionInput.value.trim();
+      if (!context || !question) {
+        alert('Please enter both a context passage and a question.');
+        return;
+      }
+
+      btnRunQa.disabled = true;
+      qaOutput.classList.remove('placeholder');
+      qaOutput.textContent = 'Extracting answer spans in WebAssembly...';
+
+      try {
+        const t0 = performance.now();
+        const answer = activeModel.qa(context, question);
+        const elapsed = (performance.now() - t0).toFixed(1);
+
+        if (answer && answer.trim().length > 0) {
+          const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          qaOutput.innerHTML = `
+<strong style="color: #38bdf8;">Extracted Span:</strong>
+<div style="font-size: 1.15rem; font-weight: 600; color: #fff; margin-top: 0.35rem; padding: 0.5rem 0.75rem; background: rgba(56, 189, 248, 0.1); border-left: 3px solid #38bdf8; border-radius: 4px;">"${escHtml(answer)}"</div>
+          `;
+        } else {
+          qaOutput.innerHTML = '<span style="color: var(--text-muted); font-style: italic;">(No confident answer span found in the provided context)</span>';
+        }
+
+        qaTelemetry.style.display = 'flex';
+        teleQaTokens.textContent = context.split(/\s+/).length + ' words';
+        teleQaTime.textContent = `${Math.round(elapsed)} ms`;
+      } catch (err) {
+        qaOutput.textContent = `QA Error: ${err.message}`;
+      } finally {
+        btnRunQa.disabled = false;
+      }
+    });
+
+    // Start Engine on page load
+    initEngine();
+  </script>
+</body>
+</html>

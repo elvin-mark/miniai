@@ -1,0 +1,138 @@
+/* ── Shared Result Cards Standard (QA, STT, Vision, TTS, Embeddings) ───── */
+.result-card,
+.qa-answer-card {
+  margin-top: 1.5rem;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 15px rgba(16, 185, 129, 0.1);
+  transition: all var(--transition);
+}
+
+.stt-result-card,
+.tts-result-card {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border-color: rgba(59, 130, 246, 0.35);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 15px rgba(59, 130, 246, 0.1);
+}
+
+.vision-result-card {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border-color: rgba(168, 85, 247, 0.35);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 15px rgba(168, 85, 247, 0.1);
+}
+
+.embed-result-card {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border-color: rgba(14, 165, 233, 0.35);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 15px rgba(14, 165, 233, 0.1);
+}
+
+.result-card-header,
+.qa-answer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.result-card-title,
+.qa-answer-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-heading);
+}
+
+.qa-answer-title { color: #34d399; }
+.stt-result-card .result-card-title,
+.tts-result-card .result-card-title { color: #60a5fa; }
+.vision-result-card .result-card-title { color: #c084fc; }
+.embed-result-card .result-card-title { color: #38bdf8; }
+
+.result-status-icon,
+.qa-status-icon {
+  font-size: 1.15rem;
+}
+
+.result-heading-text,
+.qa-heading-text {
+  letter-spacing: 0.02em;
+}
+
+.result-card-actions,
+.qa-answer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.qa-confidence-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.qa-highlight-box {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: #f8fafc;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  word-break: break-word;
+}
+
+:root[data-theme="light"] .result-card,
+:root[data-theme="light"] .qa-answer-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, #ffffff 100%);
+  box-shadow: var(--shadow);
+}
+
+:root[data-theme="light"] .stt-result-card,
+:root[data-theme="light"] .tts-result-card {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, #ffffff 100%);
+}
+
+:root[data-theme="light"] .vision-result-card {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.08) 0%, #ffffff 100%);
+}
+
+:root[data-theme="light"] .embed-result-card {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.08) 0%, #ffffff 100%);
+}
+
+:root[data-theme="light"] .result-card-header,
+:root[data-theme="light"] .qa-answer-header {
+  border-bottom-color: var(--border-color);
+}
+
+:root[data-theme="light"] .qa-answer-title { color: #059669; }
+:root[data-theme="light"] .stt-result-card .result-card-title,
+:root[data-theme="light"] .tts-result-card .result-card-title { color: #2563eb; }
+:root[data-theme="light"] .vision-result-card .result-card-title { color: #7c3aed; }
+:root[data-theme="light"] .embed-result-card .result-card-title { color: #0284c7; }
+
+:root[data-theme="light"] .qa-confidence-badge {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+:root[data-theme="light"] .qa-highlight-box {
+  color: var(--text-main);
+  background: var(--bg-input);
+  border-color: var(--border-color);
+}
+

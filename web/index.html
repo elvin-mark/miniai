@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="miniai — Zero-dependency C inference engine for LLMs, TTS, STT, embeddings and vision.">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="color-scheme" content="dark">
+  <title>miniai — Web UI</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/chat.css">
+  <link rel="stylesheet" href="styles/embeddings.css">
+  <link rel="stylesheet" href="styles/vision.css">
+  <link rel="stylesheet" href="styles/audio.css">
+  <link rel="stylesheet" href="styles/decide.css">
+  <link rel="stylesheet" href="styles/completion.css">
+  <link rel="stylesheet" href="styles/voice.css">
+  <link rel="stylesheet" href="styles/markdown.css">
+  <link rel="stylesheet" href="styles/toast.css">
+  <link rel="stylesheet" href="styles/results.css">
+  <link rel="stylesheet" href="styles/models.css">
+  <link rel="stylesheet" href="styles/responsive.css">
+</head>
+<body>
+  <!-- Toast notification container -->
+  <div id="toast-container"></div>
+
+  <!-- SVG Icon Sprite (Zero External Dependencies) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    </symbol>
+    <symbol id="i-qa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </symbol>
+    <symbol id="i-embed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+      <polyline points="2 17 12 22 22 17"></polyline>
+      <polyline points="2 12 12 17 22 12"></polyline>
+    </symbol>
+    <symbol id="i-stt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+      <line x1="12" y1="19" x2="12" y2="23"></line>
+      <line x1="8" y1="23" x2="16" y2="23"></line>
+    </symbol>
+    <symbol id="i-vision" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </symbol>
+    <symbol id="i-tts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </symbol>
+    <symbol id="i-decide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+    </symbol>
+    <symbol id="i-fim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="16 18 22 12 16 6"></polyline>
+      <polyline points="8 6 2 12 8 18"></polyline>
+    </symbol>
+    <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+      <polyline points="10 9 9 9 8 9"></polyline>
+    </symbol>
+    <symbol id="i-arch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="3" y1="21" x2="21" y2="21"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+      <polyline points="5 6 12 3 19 6"></polyline>
+      <line x1="4" y1="10" x2="4" y2="21"></line>
+      <line x1="20" y1="10" x2="20" y2="21"></line>
+      <line x1="8" y1="14" x2="8" y2="17"></line>
+      <line x1="12" y1="14" x2="12" y2="17"></line>
+      <line x1="16" y1="14" x2="16" y2="17"></line>
+    </symbol>
+    <symbol id="i-wasm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+      <rect x="9" y="9" width="6" height="6"></rect>
+      <line x1="9" y1="1" x2="9" y2="4"></line>
+      <line x1="15" y1="1" x2="15" y2="4"></line>
+      <line x1="9" y1="20" x2="9" y2="23"></line>
+      <line x1="15" y1="20" x2="15" y2="23"></line>
+      <line x1="20" y1="9" x2="23" y2="9"></line>
+      <line x1="20" y1="15" x2="23" y2="15"></line>
+      <line x1="1" y1="9" x2="4" y2="9"></line>
+      <line x1="1" y1="15" x2="4" y2="15"></line>
+    </symbol>
+    <symbol id="i-docs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="21" x2="4" y2="14"></line>
+      <line x1="4" y1="10" x2="4" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12" y2="3"></line>
+      <line x1="20" y1="21" x2="20" y2="16"></line>
+      <line x1="20" y1="12" x2="20" y2="3"></line>
+      <line x1="1" y1="14" x2="7" y2="14"></line>
+      <line x1="9" y1="8" x2="15" y2="8"></line>
+      <line x1="17" y1="16" x2="23" y2="16"></line>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+      <line x1="9" y1="3" x2="9" y2="21"></line>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+      <line x1="12" y1="22.08" x2="12" y2="12"></line>
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+      <line x1="12" y1="19" x2="12" y2="23"></line>
+      <line x1="8" y1="23" x2="16" y2="23"></line>
+    </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="2" y1="12" x2="22" y2="12"></line>
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+      <polyline points="21 15 16 10 5 21"></polyline>
+    </symbol>
+    <symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 18V5l12-2v13"></path>
+      <circle cx="6" cy="18" r="3"></circle>
+      <circle cx="18" cy="16" r="3"></circle>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="3 6 5 6 21 6"></polyline>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+      <polyline points="7 10 12 15 17 10"></polyline>
+      <line x1="12" y1="15" x2="12" y2="3"></line>
+    </symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+      <circle cx="12" cy="13" r="4"></circle>
+    </symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+      <line x1="12" y1="9" x2="12" y2="13"></line>
+      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+    </symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+    </symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="19" x2="12" y2="5"></line>
+      <polyline points="5 12 12 5 19 12"></polyline>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </symbol>
+  </svg>
+
+  <div class="studio-app-container">
+    <!-- 1. Studio Header Top Bar -->
+    <header class="studio-header">
+      <div class="header-left">
+        <button id="btn-toggle-sidebar" class="header-icon-btn" title="Toggle Navigation Sidebar" aria-label="Toggle Navigation Sidebar">
+          <svg class="icon-svg" aria-hidden="true"><use href="#i-sidebar"></use></svg>
+        </button>
+        <a href="/" class="brand" title="miniai Studio">
+          <img src="logo.svg" alt="miniai Logo" class="logo" width="30" height="30">
+          <div class="brand-text">
+            <h1>miniai</h1>
+          </div>
+        </a>
+      </div>
+
+      <div class="header-center">
+        <div class="task-breadcrumb-pill" id="header-task-pill" role="button" tabindex="0" title="Switch Task or Open Command Palette">
+          <span class="task-pill-icon" id="header-active-task-icon">
+            <svg class="icon-svg"><use href="#i-chat"></use></svg>
+          </span>
+          <span class="task-pill-name" id="header-active-task-title">Chat &amp; LLM</span>
+          <span class="task-pill-caret" aria-hidden="true">▾</span>
+        </div>
+
+        <button id="btn-open-palette" class="palette-trigger-btn" title="Open Command Palette (Ctrl/⌘+K)">
+          <svg class="icon-svg search-icon"><use href="#i-search"></use></svg>
+          <span class="palette-placeholder">Search tasks, models, tools...</span>
+          <kbd class="palette-kbd">⌘K</kbd>
+        </button>
+      </div>
+
+      <div class="header-right">
+        <button id="btn-open-voice-agent" class="btn-voice-agent" title="Interactive Voice Agent">
+          <span class="pulse-dot"></span>
+          <svg class="icon-svg sm"><use href="#i-mic"></use></svg>
+          <span class="nav-text-full">Voice</span>
+        </button>
+
+        <div class="system-menu-container">
+          <button id="system-status-btn" class="system-status-chip" aria-expanded="false" aria-haspopup="true" title="Engine Status &amp; Telemetry">
+            <span class="status-dot connecting" id="status-dot"></span>
+            <span id="system-status-summary">Connecting...</span>
+            <span class="caret-icon" aria-hidden="true">▾</span>
+          </button>
+
+          <!-- System Flyout Popover -->
+          <div id="system-popover" class="system-popover hidden" role="region" aria-label="System status and details">
+            <div class="popover-header">
+              <div class="popover-title">
+                <span class="status-dot connecting" id="popover-status-dot"></span>
+                <span id="server-status" class="popover-status-text">Connecting...</span>
+              </div>
+              <span id="models-count" class="popover-meta">0 Models Loaded</span>
+            </div>
+
+            <div class="popover-section" id="popover-telemetry-section">
+              <div class="popover-section-title">
+                <span>Engine Memory Footprint</span>
+                <span id="mem-total-val" class="popover-total-val">0 MB</span>
+              </div>
+              <div class="telemetry-rows">
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Model Weights (mmap)</span>
+                  <span class="telemetry-value" id="mem-model-val">0 MB</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Scratch Arena</span>
+                  <span class="telemetry-value" id="mem-arena-val">0 MB</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-label">Host Process (RSS)</span>
+                  <span class="telemetry-value" id="mem-rss-val">0 MB</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="popover-actions">
+              <button id="btn-open-model-manager" class="popover-action-btn" title="Manage &amp; Download Models">
+                <svg class="icon-svg sm" aria-hidden="true"><use href="#i-box"></use></svg> Model Manager
+              </button>
+              <a href="/docs" class="popover-action-btn" title="API Reference">
+                <svg class="icon-svg sm" aria-hidden="true"><use href="#i-docs"></use></svg> API Docs
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-theme-toggle" class="header-icon-btn" title="Switch to Light Theme" aria-label="Toggle Light/Dark Theme">
+          <svg class="icon-svg" aria-hidden="true"><use href="#i-sun"></use></svg>
+        </button>
+
+        <button id="btn-toggle-inspector" class="header-icon-btn active" title="Toggle Configuration &amp; Telemetry Inspector" aria-label="Toggle Configuration &amp; Telemetry Inspector">
+          <svg class="icon-svg" aria-hidden="true"><use href="#i-sliders"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Studio Workspace Body -->
+    <div class="studio-body">
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop hidden" aria-hidden="true"></div>
+
+      <!-- Left Navigation Sidebar -->
+      <aside class="studio-sidebar" id="main-sidebar">
+        <div class="sidebar-category">
+          <span class="category-label">GENERATE</span>
+          <nav class="sidebar-nav">
+            <button class="tab-btn active" id="tab-btn-chat" data-tab="tab-chat" role="tab" aria-selected="true" aria-controls="tab-chat">
+              <svg class="icon-svg"><use href="#i-chat"></use></svg>
+              <span class="tab-label">Chat &amp; LLM</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-completion" data-tab="tab-completion" role="tab" aria-selected="false" aria-controls="tab-completion">
+              <svg class="icon-svg"><use href="#i-text"></use></svg>
+              <span class="tab-label">Text Completion</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-fim" data-tab="tab-fim" role="tab" aria-selected="false" aria-controls="tab-fim">
+              <svg class="icon-svg"><use href="#i-fim"></use></svg>
+              <span class="tab-label">Code Infill (FIM)</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-translate" data-tab="tab-translate" role="tab" aria-selected="false" aria-controls="tab-translate">
+              <svg class="icon-svg"><use href="#i-globe"></use></svg>
+              <span class="tab-label">Translate</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-category">
+          <span class="category-label">UNDERSTAND</span>
+          <nav class="sidebar-nav">
+            <button class="tab-btn" id="tab-btn-qa" data-tab="tab-qa" role="tab" aria-selected="false" aria-controls="tab-qa">
+              <svg class="icon-svg"><use href="#i-qa"></use></svg>
+              <span class="tab-label">Question Answering</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-embeddings" data-tab="tab-embeddings" role="tab" aria-selected="false" aria-controls="tab-embeddings">
+              <svg class="icon-svg"><use href="#i-embed"></use></svg>
+              <span class="tab-label">Embeddings &amp; Vector</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-decide" data-tab="tab-decide" role="tab" aria-selected="false" aria-controls="tab-decide">
+              <svg class="icon-svg"><use href="#i-decide"></use></svg>
+              <span class="tab-label">Decision (Laya)</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-category">
+          <span class="category-label">MEDIA</span>
+          <nav class="sidebar-nav">
+            <button class="tab-btn" id="tab-btn-vision" data-tab="tab-vision" role="tab" aria-selected="false" aria-controls="tab-vision" title="Vision &amp; Multimodal">
+              <svg class="icon-svg"><use href="#i-vision"></use></svg>
+              <span class="tab-label">Vision &amp; Multimodal</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-stt" data-tab="tab-stt" role="tab" aria-selected="false" aria-controls="tab-stt">
+              <svg class="icon-svg"><use href="#i-stt"></use></svg>
+              <span class="tab-label">Speech-to-Text</span>
+            </button>
+            <button class="tab-btn" id="tab-btn-tts" data-tab="tab-tts" role="tab" aria-selected="false" aria-controls="tab-tts">
+              <svg class="icon-svg"><use href="#i-tts"></use></svg>
+              <span class="tab-label">Text-to-Speech</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-category sidebar-explore">
+          <span class="category-label">EXPLORE</span>
+          <nav class="sidebar-nav">
+            <a href="/architectures" class="sidebar-link-btn" title="Model Architecture Visualizer">
+              <svg class="icon-svg"><use href="#i-arch"></use></svg>
+              <span class="tab-label">Architectures</span>
+            </a>
+            <a href="/wasm" class="sidebar-link-btn" title="WebAssembly In-Browser Studio">
+              <svg class="icon-svg"><use href="#i-wasm"></use></svg>
+              <span class="tab-label">WebAssembly</span>
+            </a>
+            <a href="/docs" class="sidebar-link-btn" title="API Reference Documentation">
+              <svg class="icon-svg"><use href="#i-docs"></use></svg>
+              <span class="tab-label">API Docs</span>
+            </a>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Center Workspace Area -->
+      <main class="studio-main content-area">
+
+      <!-- 1. CHAT & LLM TAB -->
+      <section id="tab-chat" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-chat">
+        <div class="panel-layout chat-layout" id="chat-layout">
+          <aside class="sidebar" id="chat-sidebar">
+            <!-- Conversations Management -->
+            <div class="sidebar-section chat-sessions-section">
+              <div class="sidebar-section-header">
+                <h3>Chats</h3>
+                <div class="sidebar-header-actions">
+                  <button type="button" id="btn-new-chat" class="btn btn-primary btn-xs" title="Start a new conversation">
+                    <span>+</span> New Chat
+                  </button>
+                  <button type="button" id="btn-collapse-chat-sidebar" class="btn-icon-subtle" title="Collapse Chats &amp; Config panel" aria-label="Collapse Chats and Configuration panel">
+                    <svg class="icon-svg xs" aria-hidden="true"><use href="#i-sidebar"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="chat-sessions-list" id="chat-sessions-list" role="list" aria-label="Past conversations"></div>
+            </div>
+
+            <!-- Model Configuration -->
+            <div class="sidebar-section">
+              <button type="button" class="sidebar-header-row" id="chat-sidebar-toggle" aria-expanded="true" aria-controls="chat-sidebar-content">
+                <h3>Model Configuration</h3>
+                <span class="sidebar-toggle-badge" id="chat-sidebar-toggle-badge"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-sliders"></use></svg> Config ▾</span>
+              </button>
+              <div class="sidebar-content" id="chat-sidebar-content">
+                <div class="form-group">
+                  <label for="chat-model-select">Target Model</label>
+                  <select id="chat-model-select" class="form-control">
+                    <option value="">Auto Detect (SmolLM2 / LLaMA / Qwen / LFM3 / LFM2.5 / Nanbeige / LFM3-Omni / GPT-2)</option>
+                  </select>
+                </div>
+
+                <!-- Context Window Usage Meter -->
+                <div class="form-group context-meter-group">
+                  <div class="slider-header">
+                    <label>Context Window</label>
+                    <span id="chat-context-val">0 / 4,096 tokens (0%)</span>
+                  </div>
+                  <div class="context-progress-bg">
+                    <div id="chat-context-bar" class="context-progress-bar" style="width: 0%;"></div>
+                  </div>
+                  <div class="context-meter-sub">The bar turns amber at 80% and red at 95%.</div>
+                  <div id="chat-context-warn" class="context-warn-badge hidden"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-alert"></use></svg> Approaching context limit</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="chat-system-prompt">System Prompt</label>
+                  <div class="system-prompt-presets" role="group" aria-label="System prompt presets">
+                    <button type="button" class="btn-sys-preset active" data-sys-preset="concise">Concise</button>
+                    <button type="button" class="btn-sys-preset" data-sys-preset="coder">Coder</button>
+                    <button type="button" class="btn-sys-preset" data-sys-preset="translator">Translator</button>
+                    <button type="button" class="btn-sys-preset" data-sys-preset="custom">Custom</button>
+                  </div>
+                  <textarea id="chat-system-prompt" class="form-control system-prompt-textarea" rows="3">You are a helpful, concise AI assistant.</textarea>
+                </div>
+
+                <details class="chat-advanced-details" id="chat-advanced-details">
+                  <summary class="chat-advanced-summary">
+                    <span>Advanced</span>
+                    <span class="chat-advanced-caret" aria-hidden="true">▾</span>
+                  </summary>
+                  <div class="chat-advanced-body">
+                    <div class="form-group">
+                      <div class="slider-header">
+                        <label for="chat-temperature">Temperature</label>
+                        <span id="val-temperature">0.70</span>
+                      </div>
+                      <input type="range" id="chat-temperature" min="0.0" max="1.5" step="0.05" value="0.7">
+                    </div>
+                    <div class="form-group">
+                      <div class="slider-header">
+                        <label for="chat-top-p">Top-P</label>
+                        <span id="val-top-p">0.90</span>
+                      </div>
+                      <input type="range" id="chat-top-p" min="0.1" max="1.0" step="0.05" value="0.90">
+                    </div>
+                    <div class="form-group">
+                      <div class="slider-header">
+                        <label for="chat-repeat-penalty">Repetition Penalty</label>
+                        <span id="val-repeat-penalty">1.10</span>
+                      </div>
+                      <input type="range" id="chat-repeat-penalty" min="1.0" max="1.5" step="0.05" value="1.10">
+                    </div>
+                    <div class="form-group">
+                      <div class="slider-header">
+                        <label for="chat-max-tokens">Max Tokens</label>
+                        <span id="val-max-tokens">256</span>
+                      </div>
+                      <input type="range" id="chat-max-tokens" min="16" max="1024" step="16" value="256">
+                    </div>
+                    <div class="form-group chat-stream-row">
+                      <label class="checkbox-label" for="chat-stream-toggle">
+                        <input type="checkbox" id="chat-stream-toggle" checked>
+                        <span>Stream Response (SSE)</span>
+                      </label>
+                    </div>
+                    <div class="form-group chat-think-row">
+                      <div class="slider-header" style="margin-bottom: 0;">
+                        <label class="checkbox-label" for="chat-think-toggle">
+                          <input type="checkbox" id="chat-think-toggle" checked>
+                          <span>Reasoning (&lt;think&gt;)</span>
+                        </label>
+                        <span id="chat-think-badge" class="tool-badge-pill" style="display: inline-block;">Auto</span>
+                      </div>
+                      <div id="chat-think-options" class="chat-tools-options-box" style="margin-top: 0.45rem;">
+                        <div class="tools-options-title">Reasoning Effort / Budget:</div>
+                        <select id="chat-reasoning-effort" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem; height: auto;">
+                          <option value="default" selected>Default (Model Native)</option>
+                          <option value="none">None (Zero-think / Direct)</option>
+                          <option value="low">Low (Brief ~256 tokens)</option>
+                          <option value="medium">Medium (Standard ~1024 tokens)</option>
+                          <option value="high">Deep (Extensive ~4096 tokens)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-group chat-tools-row">
+                      <div class="slider-header" style="margin-bottom: 0;">
+                        <label class="checkbox-label" for="chat-tools-toggle">
+                          <input type="checkbox" id="chat-tools-toggle">
+                          <span><svg class="icon-svg xs" aria-hidden="true"><use href="#i-wrench"></use></svg> Enable Tools (Agent)</span>
+                        </label>
+                        <span id="chat-tools-badge" class="tool-badge-pill" style="display: none;">Active</span>
+                      </div>
+                      <div id="chat-tools-options" class="chat-tools-options-box" style="display: none;">
+                        <div class="tools-options-title">Client-Side Executable Tools:</div>
+                        <label class="tool-sub-opt">
+                          <input type="checkbox" id="tool-weather" checked>
+                          <span><code>get_current_weather</code></span>
+                        </label>
+                        <label class="tool-sub-opt">
+                          <input type="checkbox" id="tool-calculator" checked>
+                          <span><code>calculate</code></span>
+                        </label>
+                        <label class="tool-sub-opt">
+                          <input type="checkbox" id="tool-time" checked>
+                          <span><code>get_current_time</code></span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <div class="chat-sidebar-actions">
+                  <div class="dropdown-wrapper" id="chat-export-wrapper">
+                    <button id="btn-export-chat" class="btn btn-secondary full-width" aria-haspopup="true" aria-expanded="false" title="Export conversation transcript">
+                      <svg class="icon-svg xs" aria-hidden="true"><use href="#i-download"></use></svg> Export Chat <span class="caret-icon">▾</span>
+                    </button>
+                    <div class="dropdown-menu hidden" id="chat-export-menu" role="menu">
+                      <button class="dropdown-item" id="btn-export-md" role="menuitem">
+                        <span class="dropdown-icon"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-text"></use></svg></span>
+                        <div class="dropdown-item-text">
+                          <strong>Markdown (.md)</strong>
+                          <small>Formatted readable transcript</small>
+                        </div>
+                      </button>
+                      <button class="dropdown-item" id="btn-export-json" role="menuitem">
+                        <span class="dropdown-icon"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-box"></use></svg></span>
+                        <div class="dropdown-item-text">
+                          <strong>JSON (.json)</strong>
+                          <small>Standard OpenAI messages array</small>
+                        </div>
+                      </button>
+                      <button class="dropdown-item" id="btn-export-jsonl" role="menuitem">
+                        <span class="dropdown-icon"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-embed"></use></svg></span>
+                        <div class="dropdown-item-text">
+                          <strong>JSONL (.jsonl)</strong>
+                          <small>Dataset fine-tuning format</small>
+                        </div>
+                      </button>
+                      <div class="dropdown-divider"></div>
+                      <button class="dropdown-item" id="btn-export-print" role="menuitem">
+                        <span class="dropdown-icon">𖦹</span>
+                        <div class="dropdown-item-text">
+                          <strong>Print / PDF</strong>
+                          <small>Clean printer-friendly transcript</small>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                  <button id="btn-clear-chat" class="btn btn-danger-outline full-width">Clear Conversation</button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="chat-main">
+            <button type="button" id="btn-expand-chat-sidebar" class="btn-expand-chat-sidebar hidden" title="Show Chats &amp; Config panel" aria-label="Show Chats and Configuration panel">
+              <svg class="icon-svg xs" aria-hidden="true"><use href="#i-sidebar"></use></svg> <span>Chats &amp; Config</span>
+            </button>
+            <div class="chat-print-header print-only">
+              <h2>miniai — Chat Transcript</h2>
+              <div id="chat-print-meta" class="chat-print-meta"></div>
+            </div>
+            <div id="chat-messages" class="messages-container" role="log" aria-live="polite" aria-label="Chat messages">
+              <div class="message system-welcome">
+                <div class="msg-avatar" aria-hidden="true"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-decide"></use></svg></div>
+                <div class="msg-content">
+                  <p>Welcome to <strong>miniai Chat</strong>. Select a model or start typing below to interact with local LLMs in real-time!</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-composer-wrapper">
+              <input type="file" id="chat-file-image" accept="image/*" class="hidden" aria-label="Upload image attachment">
+              <input type="file" id="chat-file-audio" accept="audio/*" class="hidden" aria-label="Upload audio attachment">
+
+              <div class="chat-composer-box">
+                <!-- Chat Multimodal Attachment Preview Container -->
+                <div id="chat-attachment-preview-bar" class="chat-attachment-preview-bar hidden" aria-label="Attached files"></div>
+
+                <textarea id="chat-input" placeholder="Message miniai, or drop an image here" rows="1" aria-label="Chat message input"></textarea>
+
+                <div class="chat-composer-toolbar">
+                  <div class="chat-composer-tools-left">
+                    <div class="attach-menu-wrapper">
+                      <button type="button" id="btn-chat-attach-menu" class="btn-composer-icon" title="Attach image or audio" aria-label="Attach file" aria-haspopup="true" aria-expanded="false">
+                        <svg class="icon-svg sm" aria-hidden="true"><use href="#i-paperclip"></use></svg>
+                      </button>
+                      <div id="chat-attach-popover" class="attach-popover hidden" role="menu">
+                        <button type="button" id="btn-chat-attach-image" class="attach-popover-item" role="menuitem">
+                          <svg class="icon-svg sm" aria-hidden="true"><use href="#i-image"></use></svg>
+                          <span>Attach Image</span>
+                        </button>
+                        <button type="button" id="btn-chat-upload-audio" class="attach-popover-item" role="menuitem">
+                          <svg class="icon-svg sm" aria-hidden="true"><use href="#i-music"></use></svg>
+                          <span>Upload Audio File</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <button type="button" id="btn-chat-record-audio" class="btn-composer-icon" title="Record Voice / Attach Audio" aria-label="Record Audio">
+                      <svg class="icon-svg sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+                      <span class="sr-only" id="btn-chat-audio-label">Record</span>
+                    </button>
+
+                    <label class="btn-read-aloud-pill" title="Synthesize assistant response as speech (LiquidCodec)">
+                      <input type="checkbox" id="chat-voice-response-toggle" checked>
+                      <svg class="icon-svg xs" aria-hidden="true"><use href="#i-tts"></use></svg>
+                      <span>Read aloud</span>
+                    </label>
+                  </div>
+
+                  <div class="chat-composer-tools-right">
+                    <span id="composer-context-count" class="composer-context-count" title="Estimated context tokens">0 / 4,096</span>
+                    <button id="btn-send-chat" class="btn-send-circle" title="Send message (Enter)" aria-label="Send message">
+                      <svg class="icon-svg sm" aria-hidden="true"><use href="#i-arrow-up"></use></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chat-composer-hints" aria-hidden="true">
+                <span><kbd>Enter</kbd> send</span>
+                <span><kbd>Shift</kbd> + <kbd>Enter</kbd> new line</span>
+                <span><kbd>Esc</kbd> stop</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEXT COMPLETION PLAYGROUND TAB -->
+      <section id="tab-completion" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-completion" hidden>
+        <div class="panel-layout completion-layout">
+          <!-- Sidebar: Model & Generation Controls -->
+          <aside class="sidebar" id="completion-sidebar">
+            <div class="sidebar-section">
+              <h3>Model &amp; Generation</h3>
+              <div class="form-group">
+                <label for="completion-model-select">Model</label>
+                <select id="completion-model-select" class="form-control">
+                  <option value="">Auto Detect (GPT-2 / SmolLM2 / Qwen3.5 / LFM3 / LLaMA)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="completion-temperature">Temperature</label>
+                  <span id="val-completion-temperature">0.80</span>
+                </div>
+                <input type="range" id="completion-temperature" min="0.0" max="1.5" step="0.05" value="0.80">
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="completion-top-p">Top-P (Nucleus)</label>
+                  <span id="val-completion-top-p">0.90</span>
+                </div>
+                <input type="range" id="completion-top-p" min="0.1" max="1.0" step="0.05" value="0.90">
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="completion-repeat-penalty">Repetition Penalty</label>
+                  <span id="val-completion-repeat-penalty">1.10</span>
+                </div>
+                <input type="range" id="completion-repeat-penalty" min="1.0" max="2.0" step="0.05" value="1.10">
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="completion-max-tokens">Max New Tokens</label>
+                  <span id="val-completion-max-tokens">128</span>
+                </div>
+                <input type="range" id="completion-max-tokens" min="16" max="1024" step="16" value="128">
+              </div>
+
+              <div class="form-group">
+                <label for="completion-stop-words">Stop Sequences <span class="label-hint">(optional, comma-separated)</span></label>
+                <input type="text" id="completion-stop-words" class="form-control" placeholder="\n\n, ###, User:">
+              </div>
+
+              <div class="form-group chat-stream-row">
+                <label class="checkbox-label" for="completion-stream-toggle">
+                  <input type="checkbox" id="completion-stream-toggle" checked>
+                  <span>Stream Response (SSE)</span>
+                </label>
+              </div>
+
+              <div class="form-group completion-shortcuts-box">
+                <div class="completion-shortcut-title">⌨️ Shortcuts</div>
+                <div class="completion-shortcut-row"><kbd>Ctrl+Enter</kbd> <span>Generate / Continue</span></div>
+                <div class="completion-shortcut-row"><kbd>Esc</kbd> <span>Stop Generation</span></div>
+              </div>
+            </div>
+
+            <div class="sidebar-section">
+              <h3>Prompt Presets</h3>
+              <div class="completion-presets-list">
+                <button type="button" class="btn-preset-pill active" data-completion-preset="story">Creative Story</button>
+                <button type="button" class="btn-preset-pill" data-completion-preset="science">Science &amp; Physics</button>
+                <button type="button" class="btn-preset-pill" data-completion-preset="code">Python Algorithm</button>
+                <button type="button" class="btn-preset-pill" data-completion-preset="philosophy">Philosophy Essay</button>
+                <button type="button" class="btn-preset-pill" data-completion-preset="news">Breaking News</button>
+                <button type="button" class="btn-preset-pill" data-completion-preset="blank">Blank Prompt</button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Playground Stage -->
+          <div class="main-stage completion-main-stage">
+            <div class="panel-card completion-card">
+              <div class="panel-header-with-action">
+                <div>
+                  <h2>Text Completion</h2>
+                  <p class="description">Direct autoregressive continuation for GPT-2, foundation LLMs, and creative writing without conversational chat templates.</p>
+                </div>
+                <div id="completion-telemetry-badge" class="telemetry-badge hidden"></div>
+              </div>
+
+              <!-- Action Bar -->
+              <div class="completion-toolbar-row">
+                <div class="completion-actions-left">
+                  <button id="btn-run-completion" class="btn btn-primary btn-sm"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-decide"></use></svg> Generate</button>
+                  <button id="btn-continue-completion" class="btn btn-secondary btn-sm" title="Continue generating from current text">▶️ Continue</button>
+                  <button id="btn-undo-completion" class="btn btn-secondary btn-sm" title="Undo the last generated continuation" disabled>↩️ Undo</button>
+                  <button id="btn-stop-completion" class="btn btn-secondary btn-sm hidden" title="Stop generating">⏹️ Stop</button>
+                </div>
+                <div class="completion-actions-right">
+                  <button id="btn-copy-completion" class="btn btn-secondary btn-sm" title="Copy full text"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-copy"></use></svg> Copy</button>
+                  <button id="btn-clear-completion" class="btn btn-secondary btn-sm" title="Clear text"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-trash"></use></svg> Clear</button>
+                </div>
+              </div>
+
+              <!-- Interactive Playground Editor -->
+              <div class="completion-editor-container">
+                <div class="completion-editor-header">
+                  <span class="completion-token-count" id="completion-prompt-tokens-badge">0 tokens</span>
+                  <span class="completion-editor-hint">Type prompt or select a preset, then press <kbd>Ctrl+Enter</kbd> to generate raw text continuation.</span>
+                </div>
+                <div class="completion-editor-wrapper">
+                  <textarea id="completion-prompt" class="completion-textarea" rows="14" placeholder="Enter your text prompt here... (e.g. 'In a quiet corner of the ancient library...')"></textarea>
+                </div>
+              </div>
+
+              <!-- History / Stats Strip -->
+              <div class="completion-footer-strip">
+                <div id="completion-stats" class="completion-stats-text">Ready</div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1b. TRANSLATION TAB -->
+      <section id="tab-translate" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-translate" hidden>
+        <div class="panel-card">
+          <h2>Multilingual Translation</h2>
+          <p class="description">Translate text across 100+ languages using Hy-MT3-1.8B or any loaded generative LLM.</p>
+
+          <div class="form-row" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px;">
+            <div class="form-group" style="flex: 2; min-width: 220px;">
+              <label for="translate-model-select">Model</label>
+              <select id="translate-model-select" class="form-control">
+                <option value="">Auto Detect (Hy-MT3 / LLM)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 150px;">
+              <label for="translate-source-lang">From</label>
+              <select id="translate-source-lang" class="form-control"></select>
+            </div>
+            <div class="form-group" style="flex: 0 0 auto;">
+              <button id="btn-swap-langs" class="btn btn-secondary" title="Swap languages">⇄</button>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 150px;">
+              <label for="translate-target-lang">To</label>
+              <select id="translate-target-lang" class="form-control"></select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div class="form-group">
+              <label for="translate-source-text">Source Text</label>
+              <textarea id="translate-source-text" class="completion-textarea" rows="10" placeholder="Enter text to translate... (Ctrl+Enter to translate)"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="translate-target-text">Translation</label>
+              <textarea id="translate-target-text" class="completion-textarea" rows="10" readonly placeholder="Translation output will appear here..."></textarea>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button id="btn-run-translate" class="btn btn-primary">Translate</button>
+              <button id="btn-stop-translate" class="btn btn-danger hidden">Stop</button>
+              <button id="btn-copy-translate" class="btn btn-secondary btn-sm">Copy</button>
+              <button id="btn-clear-translate" class="btn btn-secondary btn-sm">Clear</button>
+              <label style="display: flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 0.85rem;">
+                <input type="checkbox" id="translate-stream-toggle" checked> Stream SSE
+              </label>
+            </div>
+            <div id="translate-stats" class="completion-stats-text">Ready</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. QUESTION ANSWERING TAB -->
+      <section id="tab-qa" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-qa" hidden>
+        <div class="panel-card">
+          <h2>Extractive Question Answering</h2>
+          <p class="description">Extract precise answers to questions from a context passage using DistilBERT/BERT (SQuAD).</p>
+
+          <div class="form-group">
+            <label for="qa-model-select">Model</label>
+            <select id="qa-model-select" class="form-control">
+              <option value="">Auto Detect (DistilBERT SQuAD)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="qa-context">Context Passage</label>
+            <textarea id="qa-context" class="form-control" rows="5">The Apollo 11 mission landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969. Michael Collins piloted the command module Columbia in lunar orbit while they were on the surface.</textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="qa-question">Question</label>
+            <input type="text" id="qa-question" class="form-control" value="Who piloted the command module Columbia?">
+          </div>
+
+          <button id="btn-answer-qa" class="btn btn-primary">Find Answer</button>
+
+          <div id="qa-result" class="qa-answer-card hidden">
+            <div class="qa-answer-header">
+              <div class="qa-answer-title">
+                <span class="qa-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-qa"></use></svg></span>
+                <span class="qa-heading-text">Extracted Answer</span>
+              </div>
+              <div class="qa-answer-actions">
+                <span class="qa-confidence-badge" id="qa-confidence-badge">High Confidence</span>
+                <button id="btn-copy-qa" class="btn-copy-code" title="Copy Answer"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-copy"></use></svg> Copy</button>
+              </div>
+            </div>
+            <div class="qa-answer-body">
+              <div class="qa-highlight-box" id="qa-answer-text"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. EMBEDDINGS & VECTOR DB TAB -->
+      <section id="tab-embeddings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-embeddings" hidden>
+        <div class="panel-card">
+          <h2>Semantic Embeddings &amp; Vector DB Playground</h2>
+          <p class="description">Generate 384/768-dimensional dense vectors with MiniLM, ModernBERT, or EmbeddingGemma 2, perform multi-document semantic search, and project high-dimensional semantic space to 2D using real-time PCA.</p>
+
+          <div class="grid-2col">
+            <div class="form-group">
+              <label for="embed-model-select">Model</label>
+              <select id="embed-model-select" class="form-control">
+                <option value="">Auto Detect (MiniLM / ModernBERT / EmbeddingGemma / TinyCLIP)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="embed-format-select">Encoding Format</label>
+              <select id="embed-format-select" class="form-control">
+                <option value="float" selected>Float Array (JSON Default)</option>
+                <option value="base64">Base64 Binary (Compact ~50% Smaller)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sub-mode switcher -->
+          <div class="subtab-switcher">
+            <button type="button" class="subtab-btn active" id="subtab-btn-vdb" data-subtab="subtab-vdb">Vector DB &amp; 2D Cluster Map</button>
+            <button type="button" class="subtab-btn" id="subtab-btn-pairwise" data-subtab="subtab-pairwise">Pairwise Similarity</button>
+            <button type="button" class="subtab-btn" id="subtab-btn-multimodal" data-subtab="subtab-multimodal">Multimodal (Text / Image / Audio)</button>
+          </div>
+
+          <!-- SUB-PANEL 1: Vector DB & 2D Cluster Map -->
+          <div id="subtab-vdb" class="subtab-content">
+            <div class="form-group">
+              <div class="corpus-header-row">
+                <label for="embed-corpus-input">Document Corpus <span class="text-muted" style="font-weight:normal; font-size:0.85rem;">(one sentence / document per line)</span></label>
+                <div class="preset-chips">
+                  <span class="preset-label">Presets:</span>
+                  <button type="button" class="btn btn-xs btn-preset" data-preset="tech_nature_food">Tech / Nature / Food</button>
+                  <button type="button" class="btn btn-xs btn-preset" data-preset="customer_support">Support FAQ</button>
+                  <button type="button" class="btn btn-xs btn-preset" data-preset="space_science">Space &amp; Physics</button>
+                </div>
+              </div>
+              <textarea id="embed-corpus-input" class="form-control" rows="8" placeholder="Enter one document per line..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="embed-query-input">Semantic Search Query</label>
+              <div class="query-input-row">
+                <input type="text" id="embed-query-input" class="form-control" placeholder="e.g., How do artificial neural networks learn?">
+                <button type="button" id="btn-vdb-search" class="btn btn-primary" style="white-space: nowrap;"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-search"></use></svg> Index &amp; Search</button>
+              </div>
+            </div>
+
+            <div id="vdb-telemetry-badge" class="telemetry-badge hidden"></div>
+
+            <div id="vdb-result-area" class="vdb-result-container hidden">
+              <!-- Left: 2D PCA Cluster Map Canvas -->
+              <div class="vdb-map-card">
+                <div class="vdb-card-header">
+                  <h3>2D Semantic Cluster Map (PCA)</h3>
+                  <span class="vdb-map-legend">
+                    <span class="legend-item"><span class="legend-dot dot-high"></span> Match</span>
+                    <span class="legend-item"><span class="legend-dot dot-low"></span> Muted</span>
+                    <span class="legend-item"><span class="legend-star">✦</span> Query</span>
+                  </span>
+                </div>
+                <div class="pca-canvas-container" id="pca-container">
+                  <canvas id="embed-pca-canvas" width="560" height="380"></canvas>
+                  <div id="pca-tooltip" class="pca-tooltip hidden"></div>
+                </div>
+                <div class="pca-footer-note">Hover nodes to view text; click a node to highlight result.</div>
+              </div>
+
+              <!-- Right: Ranked Semantic Matches -->
+              <div class="vdb-ranked-card">
+                <div class="vdb-card-header">
+                  <h3>Ranked Documents</h3>
+                  <span id="vdb-ranked-count" class="badge-pill">0 docs</span>
+                </div>
+                <div id="vdb-ranked-list" class="ranked-results-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 2: Pairwise Comparison -->
+          <div id="subtab-pairwise" class="subtab-content hidden">
+            <div class="grid-2col">
+              <div class="form-group">
+                <label for="embed-text-1">Sentence 1</label>
+                <textarea id="embed-text-1" class="form-control" rows="4">The quick brown fox jumps over the lazy dog.</textarea>
+              </div>
+              <div class="form-group">
+                <label for="embed-text-2">Sentence 2</label>
+                <textarea id="embed-text-2" class="form-control" rows="4">A fast dark-colored fox leaps above a sleeping canine.</textarea>
+              </div>
+            </div>
+
+            <button id="btn-calc-similarity" class="btn btn-primary">Calculate Semantic Similarity</button>
+
+            <div id="embed-result" class="result-card embed-result-card hidden">
+              <div class="result-card-header">
+                <div class="result-card-title">
+                  <span class="result-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-embed"></use></svg></span>
+                  <span class="result-heading-text">Similarity &amp; Vector Info</span>
+                </div>
+              </div>
+              <div class="result-card-body">
+                <div class="similarity-score-card">
+                  <div class="sim-label">Cosine Similarity</div>
+                  <div class="sim-value" id="sim-score-text">0.0%</div>
+                  <div class="sim-progress-bg">
+                    <div class="sim-progress-bar" id="sim-bar" style="width: 0%;"></div>
+                  </div>
+                </div>
+                <div class="vector-preview">
+                  <h3>Embedding Dimension Info</h3>
+                  <p id="embed-dim-info" class="description" style="margin-bottom:0;">384-dimensional dense vector embeddings generated.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 3: Multimodal (Text / Image / Audio) Comparison & Retrieval -->
+          <div id="subtab-multimodal" class="subtab-content hidden">
+            <div class="multimodal-header-row">
+              <p class="description" style="margin-bottom:0.75rem;">
+                Compare semantic embeddings across modalities (Text, Image, Audio) using <strong>EmbeddingGemma 2</strong> (768-d unit sphere) or <strong>TinyCLIP</strong> (Image &amp; Text).
+              </p>
+              <div class="multimodal-demo-chips">
+                <span class="preset-label">Demo Presets:</span>
+                <button type="button" class="btn btn-xs btn-preset" id="btn-mm-preset-cats">Cats Image vs Description</button>
+                <button type="button" class="btn btn-xs btn-preset" id="btn-mm-preset-jfk">JFK Audio vs Transcript</button>
+                <button type="button" class="btn btn-xs btn-preset" id="btn-mm-preset-cross">Image vs Audio (Contrastive)</button>
+              </div>
+            </div>
+
+            <div class="grid-2col mm-inputs-grid">
+              <!-- Item A Card -->
+              <div class="panel-card mm-item-card" id="mm-card-a">
+                <div class="mm-card-header">
+                  <span class="mm-item-title">Item A</span>
+                  <div class="mm-modality-selector" role="radiogroup" aria-label="Item A Modality">
+                    <button type="button" class="mm-mod-btn active" data-item="a" data-mod="text"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-text"></use></svg> Text</button>
+                    <button type="button" class="mm-mod-btn" data-item="a" data-mod="image"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-image"></use></svg> Image</button>
+                    <button type="button" class="mm-mod-btn" data-item="a" data-mod="audio"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-music"></use></svg> Audio</button>
+                  </div>
+                </div>
+
+                <!-- Text Mode -->
+                <div class="mm-mod-content mm-mod-text" id="mm-content-a-text">
+                  <textarea id="mm-text-a" class="form-control" rows="4" placeholder="Enter text or description...">Two domestic cats resting peacefully together on a soft living room couch.</textarea>
+                </div>
+
+                <!-- Image Mode -->
+                <div class="mm-mod-content mm-mod-image hidden" id="mm-content-a-image">
+                  <div class="mm-dropzone" id="mm-dropzone-a-image">
+                    <input type="file" id="mm-file-a-image" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                    <div class="mm-dropzone-inner" id="mm-preview-a-image-wrap">
+                      <div class="mm-drop-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-image"></use></svg></div>
+                      <div class="mm-drop-text">Drag &amp; drop an image, or <span class="browse-link">browse</span></div>
+                    </div>
+                    <img id="mm-preview-a-image" class="mm-preview-img hidden" alt="Item A Image Preview">
+                  </div>
+                  <div class="mm-presets-row">
+                    <span class="preset-label">Sample Images:</span>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="a" data-file="cats.jpg">cats.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="a" data-file="room.jpg">room.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="a" data-file="street.jpg">street.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="a" data-file="document.jpg">document.jpg</button>
+                  </div>
+                </div>
+
+                <!-- Audio Mode -->
+                <div class="mm-mod-content mm-mod-audio hidden" id="mm-content-a-audio">
+                  <div class="mm-dropzone" id="mm-dropzone-a-audio">
+                    <input type="file" id="mm-file-a-audio" accept="audio/wav,audio/x-wav,audio/*" style="display:none;">
+                    <div class="mm-dropzone-inner" id="mm-preview-a-audio-wrap">
+                      <div class="mm-drop-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-music"></use></svg></div>
+                      <div class="mm-drop-text">Drag &amp; drop a WAV audio file, or <span class="browse-link">browse</span></div>
+                    </div>
+                    <div id="mm-audio-info-a" class="mm-audio-info hidden">
+                      <audio id="mm-player-a" controls></audio>
+                      <div class="mm-audio-filename" id="mm-filename-a">jfk.wav</div>
+                    </div>
+                  </div>
+                  <div class="mm-presets-row">
+                    <span class="preset-label">Sample Audio:</span>
+                    <button type="button" class="btn btn-xs btn-sample-audio-chip" data-item="a" data-file="jfk.wav">jfk.wav (JFK Inaugural Address)</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Item B Card -->
+              <div class="panel-card mm-item-card" id="mm-card-b">
+                <div class="mm-card-header">
+                  <span class="mm-item-title">Item B</span>
+                  <div class="mm-modality-selector" role="radiogroup" aria-label="Item B Modality">
+                    <button type="button" class="mm-mod-btn" data-item="b" data-mod="text"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-text"></use></svg> Text</button>
+                    <button type="button" class="mm-mod-btn active" data-item="b" data-mod="image"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-image"></use></svg> Image</button>
+                    <button type="button" class="mm-mod-btn" data-item="b" data-mod="audio"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-music"></use></svg> Audio</button>
+                  </div>
+                </div>
+
+                <!-- Text Mode -->
+                <div class="mm-mod-content mm-mod-text hidden" id="mm-content-b-text">
+                  <textarea id="mm-text-b" class="form-control" rows="4" placeholder="Enter text or description...">Ask not what your country can do for you, ask what you can do for your country.</textarea>
+                </div>
+
+                <!-- Image Mode -->
+                <div class="mm-mod-content mm-mod-image" id="mm-content-b-image">
+                  <div class="mm-dropzone" id="mm-dropzone-b-image">
+                    <input type="file" id="mm-file-b-image" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                    <div class="mm-dropzone-inner" id="mm-preview-b-image-wrap">
+                      <div class="mm-drop-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-image"></use></svg></div>
+                      <div class="mm-drop-text">Drag &amp; drop an image, or <span class="browse-link">browse</span></div>
+                    </div>
+                    <img id="mm-preview-b-image" class="mm-preview-img hidden" alt="Item B Image Preview">
+                  </div>
+                  <div class="mm-presets-row">
+                    <span class="preset-label">Sample Images:</span>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="b" data-file="cats.jpg">cats.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="b" data-file="room.jpg">room.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="b" data-file="street.jpg">street.jpg</button>
+                    <button type="button" class="btn btn-xs btn-sample-chip" data-item="b" data-file="document.jpg">document.jpg</button>
+                  </div>
+                </div>
+
+                <!-- Audio Mode -->
+                <div class="mm-mod-content mm-mod-audio hidden" id="mm-content-b-audio">
+                  <div class="mm-dropzone" id="mm-dropzone-b-audio">
+                    <input type="file" id="mm-file-b-audio" accept="audio/wav,audio/x-wav,audio/*" style="display:none;">
+                    <div class="mm-dropzone-inner" id="mm-preview-b-audio-wrap">
+                      <div class="mm-drop-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-music"></use></svg></div>
+                      <div class="mm-drop-text">Drag &amp; drop a WAV audio file, or <span class="browse-link">browse</span></div>
+                    </div>
+                    <div id="mm-audio-info-b" class="mm-audio-info hidden">
+                      <audio id="mm-player-b" controls></audio>
+                      <div class="mm-audio-filename" id="mm-filename-b">jfk.wav</div>
+                    </div>
+                  </div>
+                  <div class="mm-presets-row">
+                    <span class="preset-label">Sample Audio:</span>
+                    <button type="button" class="btn btn-xs btn-sample-audio-chip" data-item="b" data-file="jfk.wav">jfk.wav (JFK Inaugural Address)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mm-actions-bar">
+              <button id="btn-calc-mm-similarity" class="btn btn-primary btn-lg">
+                Calculate Multimodal Semantic Similarity
+              </button>
+            </div>
+
+            <!-- Result Card -->
+            <div id="mm-result" class="result-card embed-result-card hidden">
+              <div class="result-card-header">
+                <div class="result-card-title">
+                  <span class="result-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-embed"></use></svg></span>
+                  <span class="result-heading-text" id="mm-result-title">Cross-Modal Semantic Alignment</span>
+                </div>
+                <div id="mm-modality-badge" class="badge-pill">Text ↔ Image</div>
+              </div>
+              <div class="result-card-body">
+                <div class="similarity-score-card">
+                  <div class="sim-label">Cosine Similarity</div>
+                  <div class="sim-value" id="mm-sim-score-text">0.0%</div>
+                  <div class="sim-progress-bg">
+                    <div class="sim-progress-bar" id="mm-sim-bar" style="width: 0%;"></div>
+                  </div>
+                </div>
+                <div class="vector-preview">
+                  <h3>Multimodal Embedding Space</h3>
+                  <p id="mm-embed-dim-info" class="description" style="margin-bottom:0.5rem;">
+                    768-dimensional shared unit sphere (EmbeddingGemma 2).
+                  </p>
+                  <div id="mm-telemetry-row" class="mm-telemetry-row text-muted" style="font-size:0.85rem; font-family:var(--font-mono, monospace);"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Zero-Shot Multi-Label Ranking (Image or Audio -> Text Candidates) -->
+            <div class="panel-card mm-ranking-section" style="margin-top:1.5rem;">
+              <div class="mm-card-header">
+                <div>
+                  <h3 style="margin:0 0 0.25rem 0;">Multimodal Zero-Shot Classification &amp; Retrieval</h3>
+                  <p class="description" style="margin-bottom:0;">
+                    Score an image or audio query against candidate text labels/prompts in the unified embedding space.
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid-2col mm-rank-grid">
+                <div>
+                  <div class="form-group">
+                    <label>Query Media</label>
+                    <div class="mm-query-source-tabs">
+                      <button type="button" class="btn btn-xs mm-qsource-btn active" data-qsource="current_a">Use Current Item A</button>
+                      <button type="button" class="btn btn-xs mm-qsource-btn" data-qsource="current_b">Use Current Item B</button>
+                    </div>
+                    <div id="mm-qsource-preview" class="mm-qsource-preview">
+                      <span id="mm-qsource-label">Current: Item A (Text)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="form-group">
+                    <div class="corpus-header-row">
+                      <label for="mm-candidate-labels">Candidate Text Descriptions <span class="text-muted" style="font-weight:normal; font-size:0.85rem;">(one per line)</span></label>
+                      <div class="preset-chips">
+                        <span class="preset-label">Presets:</span>
+                        <button type="button" class="btn btn-xs btn-preset" id="btn-mm-labels-cats">Cats / Dogs / City</button>
+                        <button type="button" class="btn btn-xs btn-preset" id="btn-mm-labels-jfk">Speech Topics</button>
+                      </div>
+                    </div>
+                    <textarea id="mm-candidate-labels" class="form-control" rows="5">two cats resting peacefully on a sofa
+a busy city intersection with traffic
+presidential inaugural political speech
+delicious homemade Italian pizza recipe
+a cozy bedroom with a bed and desk lamp</textarea>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-calc-mm-rank" class="btn btn-primary">
+                Score &amp; Rank Candidate Hypotheses
+              </button>
+
+              <div id="mm-rank-results" class="vdb-ranked-card hidden" style="margin-top:1rem;">
+                <div class="vdb-card-header">
+                  <h3>Ranked Zero-Shot Alignment</h3>
+                  <span id="mm-ranked-count" class="badge-pill">0 hypotheses</span>
+                </div>
+                <div id="mm-ranked-list" class="ranked-results-list"></div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 4. SPEECH-TO-TEXT TAB -->
+      <section id="tab-stt" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-stt" hidden>
+        <div class="panel-card">
+          <h2>Speech-to-Text Transcription</h2>
+          <p class="description">Record from your microphone, upload, or drag &amp; drop a WAV file to transcribe using OpenAI Whisper in pure C.</p>
+
+          <div class="form-group">
+            <label for="stt-model-select">Model</label>
+            <select id="stt-model-select" class="form-control">
+              <option value="">Auto Detect (Whisper Tiny / Base)</option>
+            </select>
+          </div>
+
+          <!-- Mic Recording Panel -->
+          <div class="media-source-panel" id="stt-mic-panel">
+            <div class="media-source-header">
+              <span class="media-source-title"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-mic"></use></svg> Microphone</span>
+              <div class="mic-controls">
+                <button id="btn-mic-record" class="btn btn-record">● Record</button>
+                <button id="btn-mic-stop" class="btn btn-stop hidden">■ Stop</button>
+                <span id="mic-timer" class="mic-timer hidden" aria-live="polite">0:00</span>
+              </div>
+            </div>
+            <div id="mic-waveform-container" class="waveform-container hidden" aria-hidden="true">
+              <canvas id="mic-waveform" class="waveform-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="input-divider"><span>or</span></div>
+
+          <div class="upload-zone" id="stt-drop-zone" role="button" tabindex="0" aria-label="Drop WAV audio here or click to browse">
+            <div class="upload-icon" aria-hidden="true"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-mic"></use></svg></div>
+            <p>Drag &amp; Drop a WAV audio file here, or <span class="browse-link">browse</span></p>
+            <input type="file" id="stt-file-input" accept="audio/wav,audio/x-wav,audio/*" class="hidden" aria-hidden="true">
+            <button id="btn-sample-audio" class="btn btn-secondary btn-sm" style="margin-top:0.75rem;">Use JFK Sample WAV</button>
+          </div>
+
+          <div id="stt-audio-preview" class="audio-preview-container hidden">
+            <audio id="stt-audio-player" controls class="full-width"></audio>
+            <div class="file-name-label" id="stt-file-name">recording.wav</div>
+          </div>
+
+          <button id="btn-transcribe" class="btn btn-primary" disabled>Transcribe Audio</button>
+
+          <div id="stt-result" class="result-card stt-result-card hidden">
+            <div class="result-card-header">
+              <div class="result-card-title">
+                <span class="result-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-chat"></use></svg></span>
+                <span class="result-heading-text">Transcription Result</span>
+              </div>
+              <div class="result-card-actions">
+                <span class="badge-pill badge-success">Speech-to-Text</span>
+                <button id="btn-copy-stt" class="btn-copy-code" title="Copy Transcription"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-copy"></use></svg> Copy</button>
+              </div>
+            </div>
+            <div class="result-card-body">
+              <div class="transcript-box" id="stt-transcript-text"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. VISION DETECTION TAB -->
+      <section id="tab-vision" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-vision" hidden>
+        <div class="panel-card">
+          <h2>Vision &amp; Multimodal Analysis</h2>
+          <p class="description">Object detection (YOLOS), Image classification (ViT), Zero-shot classification (TinyCLIP), and Multimodal Vision-Language understanding (SmolVLM).</p>
+
+          <div class="grid-2col">
+            <div class="form-group">
+              <label for="vision-model-select">Model</label>
+              <select id="vision-model-select" class="form-control">
+                <option value="">Auto Detect (YOLOS / ViT / TinyCLIP / SmolVLM)</option>
+              </select>
+            </div>
+            <div class="form-group" id="vision-threshold-group">
+              <div class="slider-header">
+                <label for="vision-threshold">Confidence Threshold</label>
+                <span id="val-vision-threshold">0.50</span>
+              </div>
+              <input type="range" id="vision-threshold" min="0.1" max="0.9" step="0.05" value="0.50">
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="vision-zero-shot-group" style="margin-bottom:1.25rem;">
+            <label for="vision-candidate-labels">Candidate Text Labels (comma-separated)</label>
+            <input type="text" id="vision-candidate-labels" class="form-control" value="a photo of cats, a photo of dogs, a car, a living room" placeholder="e.g. a photo of cats, a photo of dogs, a car">
+            <span class="field-hint" style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem;display:block;">Specify open-vocabulary descriptions to classify the image against using TinyCLIP.</span>
+          </div>
+
+          <div class="form-group hidden" id="vision-vlm-group" style="margin-bottom:1.25rem;">
+            <div class="slider-header">
+              <label for="vision-vlm-prompt">Vision Prompt / Question</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-vlm-prompt-preset" style="padding:0.2rem 0.6rem;font-size:0.75rem;" title="Cycle suggestion prompts">Suggest</button>
+            </div>
+            <textarea id="vision-vlm-prompt" class="form-control" rows="2" placeholder="e.g. Describe this image in detail, or ask a question about what is visible...">Describe this image in detail.</textarea>
+            <span class="field-hint" style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem;display:block;">Ask SmolVLM to describe, analyze, transcribe, or reason about the image.</span>
+          </div>
+
+          <!-- Camera Panel -->
+          <div class="media-source-panel" id="vision-camera-panel">
+            <div class="media-source-header">
+              <span class="media-source-title"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-camera"></use></svg> Camera</span>
+              <div class="camera-controls">
+                <input type="file" id="camera-capture-input" accept="image/*" capture="environment" class="hidden" aria-hidden="true">
+                <button id="btn-camera-open" class="btn btn-record">▶ Open Camera</button>
+                <button id="btn-camera-capture" class="btn btn-primary btn-sm hidden"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-camera"></use></svg> Capture</button>
+                <button id="btn-camera-stream" class="btn btn-secondary btn-sm hidden"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-decide"></use></svg> Live Stream</button>
+                <button id="btn-camera-close" class="btn btn-stop btn-sm hidden">✕ Close</button>
+              </div>
+            </div>
+            <div id="camera-preview-container" class="camera-preview-container hidden" aria-hidden="true">
+              <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+              <div id="camera-stream-stats" class="stream-stats-bar hidden">
+                <span class="badge badge-status online"><span class="dot"></span> Live Detection Active</span>
+                <span class="badge badge-info" id="live-fps-badge">0 FPS</span>
+                <span class="badge badge-info" id="live-latency-badge">0 ms</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="input-divider"><span>or</span></div>
+
+          <div class="upload-zone" id="vision-drop-zone" role="button" tabindex="0" aria-label="Drop image here or click to browse">
+            <div class="upload-icon" aria-hidden="true"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-image"></use></svg></div>
+            <p>Drag &amp; Drop a JPEG or PNG image here, or <span class="browse-link">browse</span></p>
+            <input type="file" id="vision-file-input" accept="image/jpeg,image/png,image/bmp" class="hidden" aria-hidden="true">
+            
+            <div class="vision-sample-picker">
+              <span class="vision-sample-title">or choose a preset sample:</span>
+              <div class="vision-sample-cards">
+                <button type="button" class="btn-sample-card" data-sample="cats" title="Cats &amp; Pets (YOLOS / ViT / SmolVLM)">
+                  <span class="sample-card-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-image"></use></svg></span>
+                  <div class="sample-card-info">
+                    <span class="sample-card-title">Animals</span>
+                    <span class="sample-card-tag">YOLOS · ViT · VLM</span>
+                  </div>
+                </button>
+                <button type="button" class="btn-sample-card" data-sample="street" title="Vehicles, Street, &amp; Pedestrians (YOLOS / CLIP / SmolVLM)">
+                  <span class="sample-card-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-image"></use></svg></span>
+                  <div class="sample-card-info">
+                    <span class="sample-card-title">Street Scene</span>
+                    <span class="sample-card-tag">YOLOS · CLIP · VLM</span>
+                  </div>
+                </button>
+                <button type="button" class="btn-sample-card" data-sample="document" title="Printed Invoice &amp; Text (CLIP Zero-Shot / SmolVLM OCR)">
+                  <span class="sample-card-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-text"></use></svg></span>
+                  <div class="sample-card-info">
+                    <span class="sample-card-title">Document</span>
+                    <span class="sample-card-tag">CLIP · SmolVLM</span>
+                  </div>
+                </button>
+                <button type="button" class="btn-sample-card" data-sample="room" title="Indoor Furniture &amp; Objects (YOLOS / ViT / SmolVLM)">
+                  <span class="sample-card-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-image"></use></svg></span>
+                  <div class="sample-card-info">
+                    <span class="sample-card-title">Indoor Room</span>
+                    <span class="sample-card-tag">YOLOS · ViT · VLM</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vision-canvas-container" class="canvas-container hidden">
+            <canvas id="vision-canvas"></canvas>
+          </div>
+          <div id="vision-canvas-hint" class="vision-canvas-hint hidden">
+            <span>Click or hover any bounding box to inspect · Hover cards below to highlight on image</span>
+          </div>
+
+          <button id="btn-detect-objects" class="btn btn-primary" disabled>Run Vision Analysis</button>
+
+          <div id="vision-result" class="result-card vision-result-card hidden">
+            <div class="result-card-header">
+              <div class="result-card-title">
+                <span class="result-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-vision"></use></svg></span>
+                <span id="vision-result-title" class="result-heading-text">Detected Objects (<span id="vision-det-count">0</span>)</span>
+              </div>
+              <div id="vision-vlm-badges" class="result-card-actions hidden">
+                <span class="badge badge-info" id="vlm-tokens-badge">0 tokens</span>
+                <button type="button" id="btn-copy-vlm" class="btn-copy-code" title="Copy Analysis"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-copy"></use></svg> Copy</button>
+              </div>
+            </div>
+            <div class="result-card-body">
+              <div id="vision-detections-list" class="detections-grid"></div>
+              <div id="vision-vlm-text" class="transcript-box hidden" style="white-space:pre-wrap;margin-top:0.5rem;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. TEXT-TO-SPEECH TAB -->
+      <section id="tab-tts" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-tts" hidden>
+        <div class="panel-card">
+          <h2>Text-to-Speech Synthesis</h2>
+          <p class="description">Synthesize natural 24 kHz speech with StyleTTS 2 style conditioning (Kokoro-82M).</p>
+
+          <div class="grid-2col">
+            <div class="form-group">
+              <label for="tts-model-select">Model</label>
+              <select id="tts-model-select" class="form-control">
+                <option value="">Auto Detect (Kokoro-82M)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="tts-voice-select">Speaker Voice</label>
+              <select id="tts-voice-select" class="form-control">
+                <option value="af_bella">af_bella — American Female</option>
+                <option value="af_sarah">af_sarah — American Female</option>
+                <option value="am_adam">am_adam — American Male</option>
+                <option value="am_michael">am_michael — American Male</option>
+                <option value="bf_emma">bf_emma — British Female</option>
+                <option value="bm_george">bm_george — British Male</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="slider-header">
+              <label for="tts-speed">Speed</label>
+              <span id="val-tts-speed">1.0x</span>
+            </div>
+            <input type="range" id="tts-speed" min="0.5" max="2.0" step="0.1" value="1.0">
+          </div>
+
+          <div class="form-group">
+            <label for="tts-input-text">Text to Synthesize</label>
+            <textarea id="tts-input-text" class="form-control" rows="3">Hello from miniai speech synthesis! High fidelity zero dependency C execution.</textarea>
+          </div>
+
+          <div class="form-group tts-stream-row">
+            <label class="checkbox-label" for="tts-stream-toggle">
+              <input type="checkbox" id="tts-stream-toggle" checked>
+              <span>Ultra-low latency streaming (TTFA &lt; 200ms)</span>
+            </label>
+            <span id="tts-stream-indicator" class="badge badge-status online hidden"><span class="dot"></span> Streaming Audio...</span>
+          </div>
+
+          <button id="btn-generate-tts" class="btn btn-primary">Synthesize Speech</button>
+
+          <div id="tts-result" class="result-card tts-result-card hidden">
+            <div class="result-card-header">
+              <div class="result-card-title">
+                <span class="result-status-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-tts"></use></svg></span>
+                <span class="result-heading-text">Generated Audio</span>
+              </div>
+              <div id="tts-telemetry-badge" class="telemetry-badge hidden"></div>
+            </div>
+            <div class="result-card-body">
+              <audio id="tts-audio-player" controls class="full-width"></audio>
+              <div style="margin-top:0.75rem;">
+                <a id="tts-download-btn" class="btn btn-secondary btn-sm" download="speech.wav">⬇ Download WAV</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. DECISION (LAYA) TAB -->
+      <section id="tab-decide" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-decide" hidden>
+        <div class="panel-card">
+          <div class="panel-header-with-action">
+            <div>
+              <h2>Laya System-1 Decision Transformer</h2>
+              <p class="description">Sub-millisecond token-free classification, scoring, routing, and RL-agent act/escalate triggers.</p>
+            </div>
+            <div id="laya-telemetry-badge" class="telemetry-badge hidden"></div>
+          </div>
+
+          <!-- Presets Bar -->
+          <div class="decide-presets-bar">
+            <span class="decide-preset-label">Presets:</span>
+            <button type="button" class="btn-preset-pill active" data-preset="refund">Customer Refund</button>
+            <button type="button" class="btn-preset-pill" data-preset="incident">Server Incident</button>
+            <button type="button" class="btn-preset-pill" data-preset="auth">Account Security</button>
+            <button type="button" class="btn-preset-pill" data-preset="sales">Sales Lead</button>
+          </div>
+
+          <div class="grid-2col decide-workspace">
+            <!-- Left: Input & Questions Config -->
+            <div class="decide-input-col">
+              <div class="form-group">
+                <label for="laya-model-select">Model</label>
+                <select id="laya-model-select" class="form-control">
+                  <option value="">Auto Detect (Laya)</option>
+                </select>
+              </div>
+
+              <!-- Mode Switcher: Form vs Raw JSON -->
+              <div class="subtab-switcher" style="margin-bottom: 0.75rem;">
+                <button type="button" class="subtab-btn active" id="btn-decide-mode-form">Interactive Form</button>
+                <button type="button" class="subtab-btn" id="btn-decide-mode-json">Raw JSON</button>
+              </div>
+
+              <!-- Form Mode -->
+              <div id="decide-form-view">
+                <div class="form-group">
+                  <label for="decide-state-input">State / Context (Message or JSON)</label>
+                  <textarea id="decide-state-input" class="form-control" rows="4" placeholder="Enter customer message, user context, or JSON state object..."></textarea>
+                </div>
+
+                <div class="decide-questions-header">
+                  <label>Evaluation Questions (<span id="decide-q-count">0</span>)</label>
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-add-question" style="padding:0.2rem 0.6rem; font-size:0.75rem;">+ Add Question</button>
+                </div>
+                <div id="decide-questions-list" class="decide-questions-list"></div>
+              </div>
+
+              <!-- JSON Mode -->
+              <div id="decide-json-view" class="hidden">
+                <div class="form-group">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+                    <label for="decide-raw-json-editor" style="margin:0;">Request JSON</label>
+                    <button type="button" class="btn btn-secondary btn-xs" id="btn-format-decide-json" style="padding:0.2rem 0.6rem; font-size:0.75rem;">Format JSON</button>
+                  </div>
+                  <textarea id="decide-raw-json-editor" class="form-control" rows="18" spellcheck="false" style="font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.45;"></textarea>
+                </div>
+              </div>
+
+              <button id="btn-run-decide" class="btn btn-primary" style="margin-top: 1rem; width: 100%;"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-decide"></use></svg> Run Decision Engine</button>
+            </div>
+
+            <!-- Right: Decision Dashboard -->
+            <div class="decide-output-col">
+              <div id="decide-placeholder" class="decide-placeholder">
+                <div class="placeholder-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-decide"></use></svg></div>
+                <h3>Ready to Evaluate</h3>
+                <p>Select a preset or customize the state and questions, then click <strong>Run Decision Engine</strong> to inspect classification probabilities, confidence, and RL agent act/escalate triggers.</p>
+              </div>
+
+              <div id="decide-results" class="decide-results hidden">
+                <!-- RL Agent Act / Escalate Banner -->
+                <div id="decide-rl-banner" class="decide-rl-banner status-act">
+                  <div class="rl-banner-icon" id="rl-banner-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-decide"></use></svg></div>
+                  <div class="rl-banner-content">
+                    <div class="rl-banner-title">
+                      <span id="rl-banner-status">ACT (Autonomous Execution)</span>
+                      <span id="rl-banner-prob" class="rl-banner-badge">100%</span>
+                    </div>
+                    <p id="rl-banner-desc" class="rl-banner-desc">The model has high policy certainty and recommends autonomous resolution.</p>
+                  </div>
+                </div>
+
+                <!-- Questions Result Cards Grid -->
+                <div class="decide-cards-grid" id="decide-cards-grid"></div>
+
+                <!-- Collapsible Raw Response -->
+                <details class="decide-raw-details" style="margin-top: 1rem;">
+                  <summary class="decide-raw-summary">View Raw Response JSON</summary>
+                  <pre id="decide-raw-response" class="transcript-box" style="white-space: pre-wrap; font-family: var(--font-mono); font-size: 0.78rem; max-height: 250px; overflow-y: auto;"></pre>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. CODE INFILL (FIM) TAB -->
+      <section id="tab-fim" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-fim" hidden>
+        <div class="panel-layout fim-layout">
+          <!-- Sidebar -->
+          <aside class="sidebar" id="fim-sidebar">
+            <div class="sidebar-section">
+              <h3>Model &amp; Generation</h3>
+              <div class="form-group">
+                <label for="fim-model-select">Model</label>
+                <select id="fim-model-select" class="form-control">
+                  <option value="">Auto Detect (SmolLM2 / LLaMA / Qwen / LFM3 / LFM2.5 / Nanbeige / GPT-2)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="fim-temperature">Temperature</label>
+                  <span id="val-fim-temperature">0.20</span>
+                </div>
+                <input type="range" id="fim-temperature" min="0.0" max="1.0" step="0.05" value="0.20">
+              </div>
+
+              <div class="form-group">
+                <div class="slider-header">
+                  <label for="fim-max-tokens">Max Tokens</label>
+                  <span id="val-fim-max-tokens">96</span>
+                </div>
+                <input type="range" id="fim-max-tokens" min="16" max="256" step="16" value="96">
+              </div>
+
+              <div class="form-group chat-stream-row">
+                <label class="checkbox-label" for="fim-stream-toggle">
+                  <input type="checkbox" id="fim-stream-toggle" checked>
+                  <span>Stream Response (SSE)</span>
+                </label>
+              </div>
+
+              <div class="form-group fim-shortcuts-box">
+                <div class="fim-shortcut-title">⌨️ Shortcuts</div>
+                <div class="fim-shortcut-row"><kbd>Ctrl+Space</kbd> <span>Infill Code</span></div>
+                <div class="fim-shortcut-row"><kbd>Tab</kbd> <span>Indent / Infill</span></div>
+                <div class="fim-shortcut-row"><kbd>Esc</kbd> <span>Stop / Clear</span></div>
+              </div>
+            </div>
+
+            <div class="sidebar-section">
+              <h3>Code Presets</h3>
+              <div class="fim-presets-list">
+                <button type="button" class="btn-preset-pill active" data-fim-preset="fibonacci">Python Fibonacci</button>
+                <button type="button" class="btn-preset-pill" data-fim-preset="binary_search">Binary Search</button>
+                <button type="button" class="btn-preset-pill" data-fim-preset="c_aligned">C Aligned Alloc</button>
+                <button type="button" class="btn-preset-pill" data-fim-preset="js_debounce">JS Debounce</button>
+                <button type="button" class="btn-preset-pill" data-fim-preset="sql_query">SQL Top Spenders</button>
+                <button type="button" class="btn-preset-pill" data-fim-preset="blank">Blank Template</button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Infill Stage -->
+          <div class="main-stage fim-main-stage">
+            <div class="panel-card fim-card">
+              <div class="panel-header-with-action">
+                <div>
+                  <h2>Fill-in-the-Middle (FIM) Code Editor</h2>
+                  <p class="description">Live AI code completion between prefix and suffix code blocks using specialized FIM tokens.</p>
+                </div>
+                <div id="fim-telemetry-badge" class="telemetry-badge hidden"></div>
+              </div>
+
+              <!-- View Switcher & Action Bar -->
+              <div class="fim-toolbar-row">
+                <div class="subtab-switcher">
+                  <button type="button" class="subtab-btn active" id="btn-fim-mode-unified">Unified Cursor Editor</button>
+                  <button type="button" class="subtab-btn" id="btn-fim-mode-split">Split Prefix/Suffix</button>
+                </div>
+                <div class="fim-header-actions">
+                  <button id="btn-run-fim" class="btn btn-primary btn-sm"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-fim"></use></svg> Infill Code</button>
+                  <button id="btn-copy-fim" class="btn btn-secondary btn-sm" title="Copy code"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-copy"></use></svg> Copy Code</button>
+                  <button id="btn-clear-fim" class="btn btn-secondary btn-sm" title="Clear editor"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-trash"></use></svg> Clear</button>
+                </div>
+              </div>
+
+              <!-- Unified Cursor Mode -->
+              <div id="fim-unified-view" class="fim-view-panel">
+                <div class="fim-editor-toolbar">
+                  <span class="fim-editor-badge" id="fim-editor-lang-badge">Python</span>
+                  <span class="fim-editor-hint">Place cursor or type <code class="cursor-token">&lt;FILL&gt;</code> where code should be infilled, then press <strong>Infill Code</strong>.</span>
+                </div>
+                <div class="fim-editor-wrapper">
+                  <textarea id="fim-unified-code" class="form-control fim-code-textarea" spellcheck="false" placeholder="Write or paste your code here..."></textarea>
+                  <div id="fim-ghost-preview" class="fim-ghost-preview hidden"></div>
+                </div>
+              </div>
+
+              <!-- Split Mode -->
+              <div id="fim-split-view" class="fim-view-panel hidden">
+                <div class="grid-2col fim-split-grid">
+                  <div class="fim-split-col">
+                    <div class="form-group">
+                      <div class="fim-block-header">
+                        <label for="fim-prefix-code">1. Prefix Code (Before Insertion)</label>
+                        <span class="fim-block-tag tag-prefix">&lt;|fim_prefix|&gt;</span>
+                      </div>
+                      <textarea id="fim-prefix-code" class="form-control fim-code-textarea split-textarea" spellcheck="false" placeholder="e.g. def calculate_tax(income, rate):"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                      <div class="fim-block-header">
+                        <label for="fim-suffix-code">2. Suffix Code (After Insertion)</label>
+                        <span class="fim-block-tag tag-suffix">&lt;|fim_suffix|&gt;</span>
+                      </div>
+                      <textarea id="fim-suffix-code" class="form-control fim-code-textarea split-textarea" spellcheck="false" placeholder="e.g. return total_tax"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="fim-split-col">
+                    <div class="form-group">
+                      <div class="fim-block-header">
+                        <label for="fim-middle-result">3. Infilled Code (Synthesized Middle)</label>
+                        <span class="fim-block-tag tag-middle">&lt;|fim_middle|&gt;</span>
+                      </div>
+                      <pre id="fim-middle-result" class="fim-code-output"><span class="code-placeholder">// AI-generated code will stream here...</span></pre>
+                    </div>
+
+                    <div class="form-group">
+                      <div class="fim-block-header">
+                        <label>Merged Complete Code</label>
+                        <button id="btn-copy-merged" class="btn btn-secondary btn-xs">Copy</button>
+                      </div>
+                      <pre id="fim-merged-result" class="fim-code-output merged-output"><span class="code-placeholder">// Merged code preview...</span></pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 3. Right Contextual Inspector -->
+    <aside class="studio-inspector" id="main-inspector">
+      <div class="inspector-header">
+        <div class="inspector-title">
+          <svg class="icon-svg sm"><use href="#i-sliders"></use></svg>
+          <span>Inspector</span>
+        </div>
+        <button type="button" id="btn-close-inspector" class="inspector-close-btn" aria-label="Close Inspector" title="Close Inspector">&times;</button>
+      </div>
+
+      <!-- Dynamic Contextual Sections for Active Task -->
+      <!-- A. Chat & FIM Sampling Parameters -->
+      <div class="inspector-task-section inspector-section" data-inspector-tab="tab-chat">
+        <div class="inspector-section-title">Generation &amp; Sampling</div>
+        <p class="description" style="font-size:0.75rem; margin-top:-0.25rem; color:var(--text-dim);">Controls active autoregressive decoding</p>
+      </div>
+
+      <!-- B. Vision Thresholds & Detection -->
+      <div class="inspector-task-section inspector-section hidden" data-inspector-tab="tab-vision">
+        <div class="inspector-section-title">Vision Parameters</div>
+        <p class="description" style="font-size:0.75rem; margin-top:-0.25rem; color:var(--text-dim);">Confidence filtering for YOLOS &amp; ViT</p>
+      </div>
+
+      <!-- C. Text-to-Speech Voice Controls -->
+      <div class="inspector-task-section inspector-section hidden" data-inspector-tab="tab-tts">
+        <div class="inspector-section-title">Voice Synthesis</div>
+        <p class="description" style="font-size:0.75rem; margin-top:-0.25rem; color:var(--text-dim);">Prosody &amp; streaming speech settings</p>
+      </div>
+
+      <!-- D. Empty Hint for tasks without parameters -->
+      <div id="inspector-empty-hint" class="inspector-section hidden" style="padding: 1.5rem 0.5rem; color: var(--text-dim); font-size: 0.8rem; text-align: center;">
+        <svg class="icon-svg lg" style="margin-bottom: 0.5rem; opacity: 0.5;"><use href="#i-sliders"></use></svg>
+        <div>No task-specific parameters required. Ready for inference.</div>
+      </div>
+
+      <!-- Persistent Engine Telemetry Section -->
+      <div class="inspector-section" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+        <div class="inspector-section-title">Engine Telemetry</div>
+        <div class="inspector-telemetry-box">
+          <div class="inspector-telemetry-row">
+            <span class="inspector-telemetry-label">Model Weights</span>
+            <span class="inspector-telemetry-value" id="inspector-mem-model">mmap (Zero-Copy)</span>
+          </div>
+          <div class="inspector-telemetry-row">
+            <span class="inspector-telemetry-label">Scratch Arena</span>
+            <span class="inspector-telemetry-value" id="inspector-mem-arena">64B Aligned</span>
+          </div>
+          <div class="inspector-telemetry-row">
+            <span class="inspector-telemetry-label">SIMD Backend</span>
+            <span class="inspector-telemetry-value" style="color:var(--success);">AVX2+FMA</span>
+          </div>
+          <div class="inspector-telemetry-row" style="border-top: 1px solid var(--border-color); padding-top: 0.35rem; margin-top: 0.2rem;">
+            <span class="inspector-telemetry-label" style="font-weight: 600; color: var(--text-main);">Zero Dependencies</span>
+            <span class="inspector-telemetry-value" style="color: var(--accent);">Pure C17</span>
+          </div>
+        </div>
+
+        <div class="inspector-actions">
+          <button type="button" class="inspector-action-btn" onclick="document.getElementById('btn-open-model-manager')?.click()" title="Manage &amp; Download Models">
+            <svg class="icon-svg"><use href="#i-box"></use></svg>
+            <span>Model Manager</span>
+          </button>
+          <a href="/docs" class="inspector-action-btn" title="API Reference Documentation">
+            <svg class="icon-svg"><use href="#i-docs"></use></svg>
+            <span>API Documentation</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+  </div> <!-- End .studio-body -->
+</div> <!-- End .studio-app-container -->
+
+  <!-- Command Palette Modal (Ctrl/Cmd + K) -->
+  <div id="command-palette-modal" class="palette-backdrop hidden" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="palette-dialog">
+      <div class="palette-search-wrapper">
+        <svg class="icon-svg search-icon"><use href="#i-search"></use></svg>
+        <input type="text" id="palette-search-input" class="palette-input" placeholder="Type a task, model, or tool command..." autocomplete="off" spellcheck="false">
+        <kbd class="palette-kbd">ESC</kbd>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Model Manager Modal -->
+  <div id="modal-model-manager" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="model-manager-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="model-manager-title"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-box"></use></svg> Model Manager</h2>
+          <p class="modal-subtitle">Direct downloads from <a href="https://huggingface.co/elvinmarkmv/miniai-models" target="_blank" rel="noopener">Hugging Face Hub</a></p>
+        </div>
+        <button id="btn-close-model-manager" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="model-manager-toolbar">
+        <input type="search" id="model-manager-search" class="form-control form-control-sm" placeholder="Search models by name, arch, or description..." aria-label="Search models">
+        <div class="model-filter-pills" id="model-filter-pills" role="group" aria-label="Filter models by capability">
+          <button type="button" class="model-filter-pill active" data-filter="all">All</button>
+          <button type="button" class="model-filter-pill" data-filter="loaded">Loaded</button>
+          <button type="button" class="model-filter-pill" data-filter="llm">LLM</button>
+          <button type="button" class="model-filter-pill" data-filter="vision">Vision</button>
+          <button type="button" class="model-filter-pill" data-filter="audio">Audio</button>
+          <button type="button" class="model-filter-pill" data-filter="embed">Embed</button>
+        </div>
+      </div>
+      <div class="modal-body" id="model-manager-list">
+        <div class="model-manager-loading">Loading models...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Agent Modal -->
+  <div id="modal-voice-agent" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="voice-agent-title">
+    <div class="modal-dialog voice-agent-dialog">
+      <div class="modal-header">
+        <div class="voice-agent-title-group">
+          <div class="voice-agent-icon" aria-hidden="true"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-mic"></use></svg></div>
+          <div>
+            <h2 id="voice-agent-title">Conversational Voice Agent</h2>
+            <p class="modal-subtitle">Full Multimodal Loop: Whisper (Hear) → LLM (Think) → Kokoro (Speak)</p>
+          </div>
+        </div>
+        <button id="btn-close-voice-agent" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+
+      <div id="va-model-warning" class="va-warning-banner hidden">
+        <span><svg class="icon-svg xs" aria-hidden="true"><use href="#i-alert"></use></svg> Voice Agent requires <strong>Whisper</strong>, an <strong>LLM</strong> (e.g. SmolLM2), and <strong>Kokoro</strong>.</span>
+        <button id="va-open-downloader-btn" class="btn btn-secondary btn-xs">Open Model Manager</button>
+      </div>
+
+      <!-- Settings toolbar -->
+      <div class="voice-agent-toolbar">
+        <div class="voice-agent-setting">
+          <label for="va-model-select">LLM Model</label>
+          <select id="va-model-select" class="form-control form-control-sm">
+            <option value="">Auto Detect (SmolLM2)</option>
+          </select>
+        </div>
+        <div class="voice-agent-setting">
+          <label for="va-voice-select">Voice</label>
+          <select id="va-voice-select" class="form-control form-control-sm">
+            <option value="af_bella">af_bella (American Female)</option>
+            <option value="af_sarah">af_sarah (American Female)</option>
+            <option value="am_adam">am_adam (American Male)</option>
+            <option value="am_michael">am_michael (American Male)</option>
+            <option value="bf_emma">bf_emma (British Female)</option>
+            <option value="bm_george">bm_george (British Male)</option>
+          </select>
+        </div>
+        <div class="voice-agent-setting va-speed-setting">
+          <label for="va-speed-slider">Speed: <span id="va-speed-val">1.0x</span></label>
+          <input type="range" id="va-speed-slider" min="0.7" max="1.5" step="0.1" value="1.0">
+        </div>
+        <div class="voice-agent-setting-actions">
+          <button id="va-btn-clear" class="btn btn-secondary btn-sm" title="Clear conversation history"><svg class="icon-svg xs" aria-hidden="true"><use href="#i-trash"></use></svg> Clear</button>
+        </div>
+      </div>
+
+      <!-- Central Visualizer & Orb Stage -->
+      <div class="voice-agent-stage">
+        <div class="voice-orb-wrapper">
+          <div id="voice-orb" class="voice-orb idle" tabindex="0" role="button" aria-label="Microphone Voice Orb">
+            <div class="orb-glow"></div>
+            <div class="orb-ring ring-1"></div>
+            <div class="orb-ring ring-2"></div>
+            <div class="orb-ring ring-3"></div>
+            <div class="orb-core">
+              <span id="va-orb-icon" class="va-orb-icon"><svg class="icon-svg lg" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="voice-agent-status-container">
+          <div id="va-status-badge" class="va-status-badge status-idle">
+            <span class="va-status-dot"></span>
+            <span id="va-status-text">Ready to Talk</span>
+          </div>
+          <p id="va-sub-status" class="va-sub-status">Click the orb or button below to speak</p>
+        </div>
+
+        <div class="voice-agent-controls">
+          <button id="va-btn-action" class="btn btn-primary va-action-btn">
+            <span id="va-btn-action-icon"><svg class="icon-svg sm" aria-hidden="true"><use href="#i-mic"></use></svg></span> <span id="va-btn-action-text">Start Talking</span>
+          </button>
+          <button id="va-btn-interrupt" class="btn btn-danger va-interrupt-btn hidden">
+            <svg class="icon-svg xs" aria-hidden="true"><use href="#i-stop"></use></svg> Interrupt
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Transcript Stream -->
+      <div class="voice-agent-transcript-container">
+        <div class="va-transcript-header">
+          <span>Live Conversation</span>
+          <span id="va-stream-stats" class="badge badge-info hidden"></span>
+        </div>
+        <div id="va-transcript-list" class="va-transcript-list">
+          <div class="va-empty-state">No conversation yet. Click <strong>Start Talking</strong> to chat with Local AI!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <div style="color: #f8fafc; background: #1e293b; padding: 2rem; text-align: center; margin: 2rem; border-radius: 8px;">
+      <h2>JavaScript Required</h2>
+      <p>miniai Web UI requires JavaScript to connect to the inference engine.</p>
+    </div>
+  </noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

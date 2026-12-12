@@ -1,0 +1,2266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="miniai API Reference — interactive documentation for all HTTP endpoints.">
+  <title>miniai — API Docs</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <style>
+    :root {
+      --bg-dark:    #121212;
+      --bg-card:    #18181b;
+      --bg-input:   #09090b;
+      --bg-sidebar: #141416;
+      --accent:     #fafafa;
+      --accent-h:   #ffffff;
+      --green:      #10b981;
+      --yellow:     #f59e0b;
+      --red:        #ef4444;
+      --purple:     #a855f7;
+      --cyan:       #06b6d4;
+      --text:       #fafafa;
+      --muted:      #a1a1aa;
+      --border:     #27272a;
+      --radius:     8px;
+      --method-get:    #10b981;
+      --method-post:   #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #121212;
+      background-image: radial-gradient(circle at 50% 0%, rgba(39, 39, 42, 0.45) 0%, rgba(18, 18, 18, 1) 80%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar nav ── */
+    .sidenav {
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sidenav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0 1.25rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+
+    .sidenav-logo {
+      width: 42px; height: 42px;
+      flex-shrink: 0;
+      display: block;
+      filter: drop-shadow(0 0 10px rgba(108, 99, 255, 0.45)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+    }
+
+    .sidenav-title { font-weight: 700; font-size: 0.95rem; }
+    .sidenav-sub   { font-size: 0.7rem; color: var(--muted); }
+
+    .nav-section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 0.75rem 1.25rem 0.35rem;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.45rem 1.25rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-decoration: none;
+      transition: background 0.15s, color 0.15s;
+      cursor: pointer;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+    }
+
+    .nav-link:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .nav-link.active { background: rgba(59,130,246,0.12); color: var(--accent); }
+
+    .method-pill {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .pill-get  { background: rgba(34,197,94,0.15);  color: var(--method-get);  border: 1px solid rgba(34,197,94,0.3);  }
+    .pill-post { background: rgba(59,130,246,0.15); color: var(--method-post); border: 1px solid rgba(59,130,246,0.3); }
+
+    /* ── Main content ── */
+    .main {
+      padding: 2rem 2.5rem;
+      max-width: 900px;
+    }
+
+    .page-header { margin-bottom: 2.5rem; }
+    .page-header h1 { font-size: 2rem; font-weight: 800; margin-bottom: 0.4rem; }
+    .page-header p  { color: var(--muted); font-size: 1rem; }
+
+    .server-status-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.8rem;
+      margin-top: 0.75rem;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--yellow);
+      animation: blink 1.5s infinite;
+    }
+    .status-dot.online { background: var(--green); animation: none; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Endpoint card ── */
+    .endpoint-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 2rem;
+      overflow: hidden;
+      scroll-margin-top: 1.5rem;
+    }
+
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .endpoint-header:hover { background: rgba(255,255,255,0.03); }
+
+    .method-badge {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 0.2rem 0.55rem;
+      border-radius: 5px;
+      flex-shrink: 0;
+      font-family: monospace;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-get  { background: rgba(34,197,94,0.18);  color: var(--method-get);  }
+    .badge-post { background: rgba(59,130,246,0.18); color: var(--method-post); }
+
+    .endpoint-path {
+      font-family: 'Menlo', 'Fira Code', monospace;
+      font-size: 0.95rem;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .endpoint-summary {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .chevron {
+      color: var(--muted);
+      font-size: 0.75rem;
+      transition: transform 0.2s;
+    }
+    .endpoint-card.open .chevron { transform: rotate(180deg); }
+
+    .endpoint-body {
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+    .endpoint-card.open .endpoint-body { display: block; }
+
+    .endpoint-section {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .endpoint-section:last-child { border-bottom: none; }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .description-text {
+      font-size: 0.9rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ── Schema tables ── */
+    .schema-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .schema-table th {
+      text-align: left;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .schema-table td {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid rgba(51,65,85,0.5);
+      vertical-align: top;
+    }
+
+    .schema-table tr:last-child td { border-bottom: none; }
+
+    .field-name {
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: var(--cyan);
+    }
+
+    .field-type {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: var(--purple);
+    }
+
+    .field-required {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      background: rgba(239,68,68,0.15);
+      color: var(--red);
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+
+    .field-optional {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .field-desc { color: var(--text); font-size: 0.82rem; }
+
+    /* ── Code blocks ── */
+    .code-block {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      font-family: 'Menlo', 'Fira Code', 'Courier New', monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre;
+      position: relative;
+    }
+
+    .code-block-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .code-lang {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+
+    .btn-copy {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-copy:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+    .btn-copy.copied { color: var(--green); border-color: rgba(34,197,94,0.4); }
+
+    /* ── Try-it panel ── */
+    .try-panel {
+      background: var(--bg-input);
+      border-radius: 6px;
+      padding: 1rem;
+    }
+
+    .try-field { margin-bottom: 0.75rem; }
+    .try-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.3rem;
+    }
+
+    .try-input, .try-textarea, .try-select {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.5rem 0.7rem;
+      font-size: 0.85rem;
+      font-family: 'Menlo', 'Fira Code', monospace;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .try-input:focus, .try-textarea:focus, .try-select:focus { border-color: var(--accent); }
+    .try-textarea { resize: vertical; min-height: 90px; }
+
+    .try-select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2394a3b8' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.65rem center;
+      padding-right: 2rem;
+      cursor: pointer;
+    }
+
+    .try-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .btn-try {
+      padding: 0.6rem 1.2rem;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.875rem;
+      cursor: pointer;
+      border: none;
+      background: #fafafa;
+      color: #09090b !important;
+      transition: background 0.15s, transform 0.1s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .btn-try:hover:not(:disabled) {
+      background: #ffffff;
+      color: #09090b !important;
+      transform: translateY(-1px);
+    }
+    .btn-try:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .try-response {
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    .response-status {
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .status-ok   { color: var(--green); }
+    .status-err  { color: var(--red);   }
+
+    .response-body {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      max-height: 280px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* response audio */
+    .response-audio {
+      width: 100%;
+      margin-top: 0.5rem;
+      accent-color: var(--accent);
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 13px; height: 13px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    /* ── Response codes section ── */
+    .resp-codes { display: flex; flex-direction: column; gap: 0.4rem; }
+    .resp-code-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+    }
+    .code-num {
+      font-family: monospace;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+    }
+    .code-200 { background: rgba(34,197,94,0.15); color: var(--green); }
+    .code-400 { background: rgba(234,179,8,0.15); color: var(--yellow); }
+    .code-404 { background: rgba(234,179,8,0.15); color: var(--yellow); }
+    .code-500 { background: rgba(239,68,68,0.15); color: var(--red); }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Responsive ── */
+    .mobile-docs-nav,
+    .docs-drawer-backdrop,
+    .sidenav-close-btn {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .layout {
+        grid-template-columns: 1fr;
+        width: 100%;
+        overflow-x: hidden;
+      }
+
+      .sidenav {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(275px, 84vw);
+        height: 100dvh;
+        z-index: 200;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+        padding: 1rem 0 2rem;
+      }
+
+      .sidenav.mobile-open {
+        display: block;
+      }
+
+      .sidenav-brand {
+        justify-content: space-between;
+        padding: 0 1rem 1rem;
+      }
+
+      .sidenav-close-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        font-size: 1.2rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .docs-drawer-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 190;
+      }
+
+      .main {
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        padding: 0.75rem 0.75rem 2rem;
+      }
+
+      .mobile-docs-nav {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(18, 18, 18, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        margin: -0.75rem -0.75rem 1rem -0.75rem;
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .mobile-docs-nav a,
+      .mobile-docs-nav button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.36rem 0.65rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.76rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .mobile-docs-nav .mobile-sidenav-toggle {
+        background: #27272a;
+        border-color: #3f3f46;
+      }
+
+      .page-header {
+        margin-bottom: 1.25rem;
+      }
+
+      .page-header h1 {
+        font-size: 1.45rem;
+      }
+
+      .page-header p {
+        font-size: 0.86rem;
+      }
+
+      .endpoint-card {
+        margin-bottom: 1.1rem;
+        scroll-margin-top: 3.75rem;
+      }
+
+      .endpoint-header {
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        padding: 0.75rem 0.85rem;
+      }
+
+      .endpoint-path {
+        font-size: 0.84rem;
+        word-break: break-all;
+        min-width: 0;
+      }
+
+      .endpoint-summary {
+        width: 100%;
+        order: 3;
+        font-size: 0.77rem;
+        margin-left: 0;
+        line-height: 1.35;
+      }
+
+      .endpoint-section {
+        padding: 0.85rem 0.85rem;
+      }
+
+      .schema-table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .schema-table th,
+      .schema-table td {
+        padding: 0.4rem 0.55rem;
+        font-size: 0.78rem;
+      }
+
+      .code-block {
+        padding: 0.75rem 0.85rem;
+        font-size: 0.76rem;
+        max-width: 100%;
+      }
+
+      .try-panel {
+        padding: 0.75rem;
+      }
+
+      .try-row {
+        grid-template-columns: 1fr;
+        gap: 0.55rem;
+      }
+
+      .try-input,
+      .try-textarea,
+      .try-select {
+        font-size: 16px;
+      }
+
+      .btn-try {
+        width: 100%;
+        justify-content: center;
+        padding: 0.65rem 1rem;
+      }
+
+      .resp-code-row {
+        align-items: flex-start;
+        gap: 0.55rem;
+        font-size: 0.8rem;
+      }
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      background: #0f1f14; color: #86efac;
+      border: 1px solid rgba(34,197,94,0.4);
+      border-radius: 8px; padding: 0.6rem 1rem;
+      font-size: 0.85rem; font-weight: 500;
+      opacity: 0; transform: translateX(16px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none; z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateX(0); }
+  </style>
+</head>
+<body>
+
+<div id="toast">Copied!</div>
+
+<div class="layout">
+  <div id="docs-drawer-backdrop" class="docs-drawer-backdrop" onclick="closeMobileSidenav()"></div>
+
+  <!-- ── Sidebar ── -->
+  <nav class="sidenav" id="docs-sidenav">
+    <div class="sidenav-brand">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <img src="logo.svg" alt="miniai Logo" class="sidenav-logo" width="42" height="42">
+        <div>
+          <div class="sidenav-title">miniai</div>
+          <div class="sidenav-sub">API Reference</div>
+        </div>
+      </div>
+      <button type="button" class="sidenav-close-btn" onclick="closeMobileSidenav()" aria-label="Close menu">&times;</button>
+    </div>
+
+    <div class="nav-section-label">General</div>
+    <a class="nav-link" href="/">← Back to Web UI</a>
+    <a class="nav-link" href="/architectures">🏛️ Architecture Explorer</a>
+    <a class="nav-link" href="/wasm">⚡ WebAssembly Studio</a>
+    <a class="nav-link" href="/openapi.json" target="_blank" style="color: var(--cyan); font-weight: 500;">
+      <span class="method-pill pill-get">GET</span> /openapi.json ↗
+    </a>
+    <button class="nav-link" onclick="scrollToCard('ep-health')">
+      <span class="method-pill pill-get">GET</span> /health
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-models')">
+      <span class="method-pill pill-get">GET</span> /v1/models
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-models-avail')">
+      <span class="method-pill pill-get">GET</span> /v1/models/available
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-models-dl')">
+      <span class="method-pill pill-post">POST</span> /v1/models/download
+    </button>
+
+    <div class="nav-section-label">Language Models</div>
+    <button class="nav-link" onclick="scrollToCard('ep-chat')">
+      <span class="method-pill pill-post">POST</span> /v1/chat/completions
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-completions')">
+      <span class="method-pill pill-post">POST</span> /v1/completions
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-fim')">
+      <span class="method-pill pill-post">POST</span> /v1/fim/completions
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-translate')">
+      <span class="method-pill pill-post">POST</span> /v1/translate
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-embeddings')">
+      <span class="method-pill pill-post">POST</span> /v1/embeddings
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-qa')">
+      <span class="method-pill pill-post">POST</span> /v1/qa
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-decide')">
+      <span class="method-pill pill-post">POST</span> /v1/decide
+    </button>
+
+    <div class="nav-section-label">Audio</div>
+    <button class="nav-link" onclick="scrollToCard('ep-transcriptions')">
+      <span class="method-pill pill-post">POST</span> /v1/audio/transcriptions
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-speech')">
+      <span class="method-pill pill-post">POST</span> /v1/audio/speech
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-audio-embeddings')">
+      <span class="method-pill pill-post">POST</span> /v1/audio/embeddings
+    </button>
+
+    <div class="nav-section-label">Vision & Multimodal</div>
+    <button class="nav-link" onclick="scrollToCard('ep-vision')">
+      <span class="method-pill pill-post">POST</span> /v1/vision/detections
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-classify')">
+      <span class="method-pill pill-post">POST</span> /v1/vision/classifications
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-zero-shot')">
+      <span class="method-pill pill-post">POST</span> /v1/vision/zero-shot
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-img-embeddings')">
+      <span class="method-pill pill-post">POST</span> /v1/images/embeddings
+    </button>
+    <button class="nav-link" onclick="scrollToCard('ep-vlm-generate')">
+      <span class="method-pill pill-post">POST</span> /v1/vlm/generate
+    </button>
+  </nav>
+
+  <!-- ── Main ── -->
+  <main class="main">
+    <div class="mobile-docs-nav">
+      <button type="button" class="mobile-sidenav-toggle" onclick="toggleMobileSidenav()">☰ Endpoints</button>
+      <a href="/">← Back to Studio</a>
+      <a href="/architectures">🏛️ Architectures</a>
+      <a href="/wasm">⚡ WebAssembly</a>
+    </div>
+    <div class="page-header">
+      <h1>API Reference</h1>
+      <p>miniai exposes an OpenAI-compatible HTTP API. All endpoints accept and return JSON unless noted. Machine-readable schema: <a href="/openapi.json" target="_blank" style="color: var(--accent); text-decoration: underline;">openapi.json ↗</a></p>
+      <div class="server-status-bar">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Connecting…</span>
+      </div>
+    </div>
+
+    <!-- ══ GET /health ══════════════════════════════════════════════════════ -->
+    <div class="endpoint-card open" id="ep-health">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-get">GET</span>
+        <span class="endpoint-path">/health</span>
+        <span class="endpoint-summary">Server status and loaded models</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Returns server health, engine version, and the list of currently loaded models with their architecture type. Poll this endpoint to check server availability.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Example Response</div>
+          <div class="code-block-header">
+            <span class="code-lang">JSON</span>
+            <button class="btn-copy" onclick="copyCode(this)">Copy</button>
+          </div>
+          <div class="code-block">{
+  "status": "ok",
+  "engine": "miniai",
+  "version": "1.0",
+  "models": [
+    { "id": "smollm2_360m_q8_0",   "arch": "llama"   },
+    { "id": "minilm_l6_q8_0",      "arch": "bert"    },
+    { "id": "whisper_tiny_q8_0",   "arch": "whisper" },
+    { "id": "yolos_tiny_q8_0",     "arch": "yolos"   },
+    { "id": "kokoro_82m_q8_0",     "arch": "kokoro"  }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span> Server is running</div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <button class="btn-try" onclick="tryHealth(this)">▶ Send Request</button>
+            <div class="try-response" id="try-health-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header">
+            <span class="code-lang">bash</span>
+            <button class="btn-copy" onclick="copyCode(this)">Copy</button>
+          </div>
+          <div class="code-block">curl http://localhost:3141/health</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GET /v1/models ═══════════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-models">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-get">GET</span>
+        <span class="endpoint-path">/v1/models</span>
+        <span class="endpoint-summary">OpenAI-compatible model list</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Returns the list of loaded models in OpenAI <code>/v1/models</code> format.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Example Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "object": "list",
+  "data": [
+    { "id": "smollm2_360m_q8_0", "object": "model", "arch": "llama" }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <button class="btn-try" onclick="tryModels(this)">▶ Send Request</button>
+            <div class="try-response" id="try-models-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/models</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GET /v1/models/available ═════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-models-avail">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-get">GET</span>
+        <span class="endpoint-path">/v1/models/available</span>
+        <span class="endpoint-summary">List Hugging Face models & download/load status</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Returns the full registry of available models from <a href="https://huggingface.co/elvinmarkmv/miniai-models" target="_blank" rel="noopener">Hugging Face</a>, including architectural family, file sizes, disk status, and in-memory hot-loaded status.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/models/available</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/models/download ════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-models-dl">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/models/download</span>
+        <span class="endpoint-summary">Download & hot-load model from Hugging Face (SSE)</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Streams model download from Hugging Face directly into <code>models/</code> with live progress events over SSE, then dynamically hot-loads the binary into the engine without restarting the server.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">Model name, ID, or filename (e.g. <code>"kokoro"</code>, <code>"smollm2"</code>, <code>"smollm2-instruct"</code>, <code>"whisper"</code>, <code>"yolos"</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -N -X POST http://localhost:3141/v1/models/download \
+  -H "Content-Type: application/json" \
+  -d '{"model": "kokoro"}'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GET /openapi.json ═════════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-openapi">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-get">GET</span>
+        <span class="endpoint-path">/openapi.json</span>
+        <span class="endpoint-summary">Machine-readable OpenAPI 3.0.3 specification</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Returns the full OpenAPI 3.0.3 specification schema documenting all endpoints, request bodies, query parameters, schemas, and media types. Enables automatic integration with LangChain, LlamaIndex, LiteLLM, OpenAPI clients, and Swagger UI.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Specification</div>
+          <p class="description-text"><a href="/openapi.json" target="_blank" style="color: var(--accent); font-weight: 500;">View Raw openapi.json ↗</a></p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span> OpenAPI 3.0.3 specification document</div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/openapi.json</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/chat/completions ════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-chat">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/chat/completions</span>
+        <span class="endpoint-summary">Chat with an LLM — streaming SSE</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Generate a chat response using a causal language model (SmolLM2, LLaMA, GPT-2). Supports multi-turn conversation history and Server-Sent Events (SSE) streaming.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Omit to auto-select the first LLM.</td></tr>
+              <tr><td class="field-name">messages</td><td class="field-type">array</td><td><span class="field-required">required</span></td><td class="field-desc">Array of <code>{role, content}</code> objects. Roles: <code>system</code>, <code>user</code>, <code>assistant</code>.</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">If <code>true</code>, response is streamed as SSE. Default: <code>false</code>.</td></tr>
+              <tr><td class="field-name">temperature</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Sampling temperature [0.0–1.5]. Default: <code>0.7</code>.</td></tr>
+              <tr><td class="field-name">top_p</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Nucleus sampling probability [0.1–1.0]. Default: <code>0.9</code>.</td></tr>
+              <tr><td class="field-name">max_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Maximum tokens to generate. Default: <code>128</code>.</td></tr>
+              <tr><td class="field-name">reasoning_effort</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Reasoning effort for thinking models (Qwen3.5, LFM3): <code>none</code>, <code>low</code>, <code>medium</code>, <code>high</code>.</td></tr>
+              <tr><td class="field-name">max_reasoning_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Explicit reasoning token budget limit (e.g. <code>256</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-field">
+              <label class="try-label">System Prompt</label>
+              <input class="try-input" id="try-chat-system" value="You are a helpful assistant." type="text">
+            </div>
+            <div class="try-field">
+              <label class="try-label">User Message</label>
+              <input class="try-input" id="try-chat-user" value="What is the capital of France?" type="text">
+            </div>
+            <div class="try-row">
+              <div class="try-field">
+                <label class="try-label">Temperature</label>
+                <input class="try-input" id="try-chat-temp" value="0.7" type="number" min="0" max="1.5" step="0.05">
+              </div>
+              <div class="try-field">
+                <label class="try-label">Max Tokens</label>
+                <input class="try-input" id="try-chat-maxtok" value="128" type="number" min="16" max="512" step="16">
+              </div>
+            </div>
+            <button class="btn-try" onclick="tryChat(this)">▶ Send Request</button>
+            <div class="try-response" id="try-chat-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL (streaming)</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "messages": [
+      { "role": "system", "content": "You are a helpful assistant." },
+      { "role": "user",   "content": "What is the capital of France?" }
+    ],
+    "stream": true,
+    "temperature": 0.7,
+    "max_tokens": 128
+  }'</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">SSE Stream Format</div>
+          <div class="code-block-header"><span class="code-lang">text</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">data: {"id":"chatcmpl-1","choices":[{"delta":{"content":"The"}}]}
+data: {"id":"chatcmpl-1","choices":[{"delta":{"content":" capital"}}]}
+data: {"id":"chatcmpl-1","choices":[{"delta":{"content":" of France is Paris."}}]}
+data: [DONE]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/completions ══════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-completions">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/completions</span>
+        <span class="endpoint-summary">Raw text completion — streaming SSE</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Autoregressive text completion from a raw prompt. Same parameters as <code>/v1/chat/completions</code> but takes a single <code>prompt</code> string instead of a messages array.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID.</td></tr>
+              <tr><td class="field-name">prompt</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">The raw text prompt (or prefix for FIM) to continue.</td></tr>
+              <tr><td class="field-name">suffix</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">The suffix text for Fill-In-the-Middle (FIM) code completion.</td></tr>
+              <tr><td class="field-name">stop</td><td class="field-type">string | array</td><td><span class="field-optional">optional</span></td><td class="field-desc">Optional stop sequences to halt generation early (e.g. <code>["\n\n", "```"]</code>).</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">SSE streaming. Default: <code>false</code>.</td></tr>
+              <tr><td class="field-name">temperature</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Default: <code>0.7</code>.</td></tr>
+              <tr><td class="field-name">max_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Default: <code>128</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/completions \
+  -H "Content-Type: application/json" \
+  -d '{ "prompt": "The quick brown fox", "stream": true, "max_tokens": 64 }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/fim/completions ══════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-fim">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/fim/completions</span>
+        <span class="endpoint-summary">Code Fill-In-the-Middle (FIM) for IDE Autocomplete</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Fill-In-the-Middle (FIM) code completion designed for Continue.dev, Copilot, Cursor, Tabby, and Neovim inline completion. Given prefix and suffix code around the cursor, generates only the code that fits in the middle.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID (e.g. <code>smollm2_135m_instruct_q8_0</code>).</td></tr>
+              <tr><td class="field-name">prompt / prefix</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">Code before the editor cursor.</td></tr>
+              <tr><td class="field-name">suffix</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Code after the editor cursor.</td></tr>
+              <tr><td class="field-name">stop</td><td class="field-type">string | array</td><td><span class="field-optional">optional</span></td><td class="field-desc">Stop sequences (e.g. <code>["\n\n"]</code>).</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">SSE streaming for instant inline typing. Default: <code>false</code>.</td></tr>
+              <tr><td class="field-name">temperature</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Default: <code>0.2</code>.</td></tr>
+              <tr><td class="field-name">max_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Default: <code>64</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/fim/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "def add(a, b):\n    ",
+    "suffix": "\n    return result\n",
+    "stream": true,
+    "max_tokens": 32
+  }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/translate ════════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-translate">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/translate</span>
+        <span class="endpoint-summary">Multilingual text translation — JSON or SSE</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Translate text across 100+ languages using a dedicated translation model (e.g. Hy-MT3-1.8B) or any loaded generative LLM. When <code>model</code> is omitted, the server automatically prefers a loaded model with dedicated translation capability before falling back to a compatible LLM. Supports synchronous JSON responses and Server-Sent Events (SSE) token streaming.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Omit to auto-select a translation model or compatible LLM.</td></tr>
+              <tr><td class="field-name">text</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">Source text to translate.</td></tr>
+              <tr><td class="field-name">source_lang</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Source language name (e.g. <code>"English"</code>, <code>"Chinese"</code>) or <code>"auto"</code> for automatic detection. Default: <code>"auto"</code>.</td></tr>
+              <tr><td class="field-name">target_lang</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Target language name (e.g. <code>"Japanese"</code>, <code>"Spanish"</code>, <code>"French"</code>). Default: <code>"English"</code>.</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">If <code>true</code>, streams OpenAI-compatible <code>chat.completion.chunk</code> SSE events. Default: <code>false</code>.</td></tr>
+              <tr><td class="field-name">max_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Maximum tokens to generate. Default: <code>512</code>.</td></tr>
+              <tr><td class="field-name">temperature</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Sampling temperature. Default: <code>0.3</code>.</td></tr>
+              <tr><td class="field-name">top_p</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Nucleus sampling probability. Default: <code>0.9</code>.</td></tr>
+              <tr><td class="field-name">top_k</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Top-K sampling cutoff. Default: <code>20</code>.</td></tr>
+              <tr><td class="field-name">repetition_penalty</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Repetition penalty factor. Default: <code>1.05</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Example Response (non-streaming)</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "id": "tr-67a1b2c3",
+  "object": "translation",
+  "created": 1730000000,
+  "model": "hy_mt3_1_8b_q4_0",
+  "source_lang": "English",
+  "target_lang": "Japanese",
+  "translation": "こんにちは、世界！",
+  "usage": {
+    "prompt_tokens": 24,
+    "completion_tokens": 8,
+    "total_tokens": 32
+  }
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span> Translation succeeded (JSON or SSE stream)</div>
+            <div class="resp-code-row"><span class="code-num code-400">400</span> Invalid JSON, missing <code>text</code>, or no compatible model loaded</div>
+            <div class="resp-code-row"><span class="code-num code-500">500</span> Out of memory during inference</div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-row">
+              <div class="try-field">
+                <label class="try-label">Source Language</label>
+                <input class="try-input" id="try-translate-src" value="auto" type="text">
+              </div>
+              <div class="try-field">
+                <label class="try-label">Target Language</label>
+                <input class="try-input" id="try-translate-dst" value="Japanese" type="text">
+              </div>
+            </div>
+            <div class="try-field">
+              <label class="try-label">Text</label>
+              <input class="try-input" id="try-translate-text" value="Hello, world! miniai runs locally on CPUs." type="text">
+            </div>
+            <button class="btn-try" onclick="tryTranslate(this)">▶ Send Request</button>
+            <div class="try-response" id="try-translate-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/translate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "Hello, world! miniai runs locally on CPUs.",
+    "source_lang": "English",
+    "target_lang": "Japanese",
+    "stream": false
+  }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/embeddings ═══════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-embeddings">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/embeddings</span>
+        <span class="endpoint-summary">Sentence embeddings with MiniLM / BERT</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Generate dense vector embeddings for one or more texts using a BERT-family encoder. The returned vectors can be used for semantic search, clustering, or cosine similarity computation.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Auto-selects a BERT-arch model.</td></tr>
+              <tr><td class="field-name">input</td><td class="field-type">string | array</td><td><span class="field-required">required</span></td><td class="field-desc">A single string or array of strings to embed.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "object": "list",
+  "model": "minilm_l6_q8_0",
+  "data": [
+    {
+      "object": "embedding",
+      "index": 0,
+      "embedding": [0.021, -0.104, 0.337, ...]   // 384-dim vector
+    }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-field">
+              <label class="try-label">Text (one per line → array)</label>
+              <textarea class="try-textarea" id="try-embed-input">The quick brown fox jumps over the lazy dog.
+A fast dark fox leaps above a sleeping canine.</textarea>
+            </div>
+            <button class="btn-try" onclick="tryEmbeddings(this)">▶ Send Request</button>
+            <div class="try-response" id="try-embed-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{ "input": ["Hello world", "Hi there"] }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/qa ══════════════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-qa">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/qa</span>
+        <span class="endpoint-summary">Extractive question answering (DistilBERT SQuAD)</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Extract a precise answer span from a context passage using a BERT model fine-tuned on SQuAD.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID.</td></tr>
+              <tr><td class="field-name">context</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">The passage of text to search for an answer.</td></tr>
+              <tr><td class="field-name">question</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">The question to answer from the context.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{ "answer": "Michael Collins", "score": 0.94 }</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-field">
+              <label class="try-label">Context</label>
+              <textarea class="try-textarea" id="try-qa-context">The Apollo 11 mission landed Neil Armstrong and Buzz Aldrin on the Moon on July 20, 1969. Michael Collins piloted the command module Columbia in lunar orbit.</textarea>
+            </div>
+            <div class="try-field">
+              <label class="try-label">Question</label>
+              <input class="try-input" id="try-qa-question" value="Who piloted the command module Columbia?" type="text">
+            </div>
+            <button class="btn-try" onclick="tryQA(this)">▶ Send Request</button>
+            <div class="try-response" id="try-qa-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/qa \
+  -H "Content-Type: application/json" \
+  -d '{
+    "context": "Neil Armstrong walked on the Moon on July 20, 1969.",
+    "question": "When did Neil Armstrong walk on the Moon?"
+  }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/decide ═══════════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-decide">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/decide</span>
+        <span class="endpoint-summary">Laya Decision Model & Structured Choice</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Execute the Laya decision model over candidate options with ModernBERT backbone, temperature-calibrated probability distributions, normalized confidence scores, and act/escalate probability.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID or name (defaults to loaded Laya model).</td></tr>
+              <tr><td class="field-name">question</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">The decision instruction or question.</td></tr>
+              <tr><td class="field-name">options</td><td class="field-type">array[string]</td><td><span class="field-required">required</span></td><td class="field-desc">Array of 2 to 32 option names/labels.</td></tr>
+              <tr><td class="field-name">state</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Contextual state or background text (e.g. ticket body, email, JSON).</td></tr>
+              <tr><td class="field-name">criteria</td><td class="field-type">object</td><td><span class="field-optional">optional</span></td><td class="field-desc">Key-value descriptions mapping option names to decision criteria.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "model": "laya",
+  "best_option": "billing",
+  "best_option_idx": 0,
+  "confidence": 0.9420,
+  "act_score": 0.9814,
+  "should_escalate": false,
+  "options": [
+    {"label": "billing", "probability": 0.9120, "logit": 2.451},
+    {"label": "support", "probability": 0.0712, "logit": -0.120},
+    {"label": "sales", "probability": 0.0168, "logit": -1.542}
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/decide \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "Which team should handle this ticket?",
+    "options": ["billing", "support", "sales"],
+    "state": "Customer wants a refund on order 123",
+    "criteria": {
+      "billing": "refunds and invoice inquiries",
+      "support": "technical issues and bugs"
+    }
+  }'</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/audio/transcriptions ════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-transcriptions">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/audio/transcriptions</span>
+        <span class="endpoint-summary">Whisper speech-to-text (multipart/form-data)</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Transcribe a WAV audio file using OpenAI Whisper (Tiny or Base). Accepts <code>multipart/form-data</code> with the audio as a file field.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Form Fields</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">file</td><td class="field-type">file</td><td><span class="field-required">required</span></td><td class="field-desc">WAV audio file (16-bit PCM, mono, 16 kHz recommended).</td></tr>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Auto-selects a Whisper model.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{ "text": "And so my fellow Americans, ask not what your country can do for you." }</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/audio/transcriptions \
+  -F "file=@/path/to/audio.wav"</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span>Transcription succeeded</div>
+            <div class="resp-code-row"><span class="code-num code-400">400</span>No audio file provided or invalid format</div>
+            <div class="resp-code-row"><span class="code-num code-404">404</span>No Whisper model loaded</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/audio/speech ═════════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-speech">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/audio/speech</span>
+        <span class="endpoint-summary">Kokoro text-to-speech synthesis</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Synthesize speech from text using the Kokoro-82M model (StyleTTS2-based). Returns a WAV audio file. Requires a loaded <code>kokoro</code>-arch model.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Auto-selects a Kokoro model.</td></tr>
+              <tr><td class="field-name">input</td><td class="field-type">string</td><td><span class="field-required">required</span></td><td class="field-desc">Text to synthesize.</td></tr>
+              <tr><td class="field-name">voice</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Speaker voice ID. Options: <code>af_bella</code>, <code>af_sarah</code>, <code>am_adam</code>, <code>am_michael</code>, <code>bf_emma</code>, <code>bm_george</code>. Default: <code>af_bella</code>.</td></tr>
+              <tr><td class="field-name">speed</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Playback speed multiplier [0.5–2.0]. Default: <code>1.0</code>.</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">If <code>true</code>, synthesizes sentence-by-sentence and streams raw 16-bit PCM chunks (24 kHz mono) via HTTP chunked transfer for ultra-low latency (TTFA &lt; 200ms). Default: <code>false</code>.</td></tr>
+              <tr><td class="field-name">response_format</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Output format: <code>"wav"</code> (standalone WAV file) or <code>"pcm"</code> (raw 16-bit LE PCM stream). Default: <code>"wav"</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-field">
+              <label class="try-label">Text</label>
+              <textarea class="try-textarea" id="try-tts-input" style="min-height:60px">Hello from miniai!</textarea>
+            </div>
+            <div class="try-row">
+              <div class="try-field">
+                <label class="try-label">Voice</label>
+                <select class="try-select" id="try-tts-voice">
+                  <option value="af_bella">af_bella</option>
+                  <option value="af_sarah">af_sarah</option>
+                  <option value="am_adam">am_adam</option>
+                  <option value="am_michael">am_michael</option>
+                  <option value="bf_emma">bf_emma</option>
+                  <option value="bm_george">bm_george</option>
+                </select>
+              </div>
+              <div class="try-field">
+                <label class="try-label">Speed</label>
+                <input class="try-input" id="try-tts-speed" value="1.0" type="number" min="0.5" max="2.0" step="0.1">
+              </div>
+            </div>
+            <button class="btn-try" onclick="tryTTS(this)">▶ Synthesize</button>
+            <div class="try-response" id="try-tts-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl http://localhost:3141/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d '{ "input": "Hello world!", "voice": "af_bella", "speed": 1.0 }' \
+  --output speech.wav</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span>WAV audio binary returned (<code>Content-Type: audio/wav</code>)</div>
+            <div class="resp-code-row"><span class="code-num code-400">400</span>Missing or empty <code>input</code> text</div>
+            <div class="resp-code-row"><span class="code-num code-404">404</span>No Kokoro model loaded</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/audio/embeddings ══════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-audio-embeddings">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-pill pill-post">POST</span>
+        <span class="endpoint-path">/v1/audio/embeddings</span>
+        <span class="endpoint-desc">Extract 768-dim audio embedding vector (EmbeddingGemma)</span>
+        <span class="endpoint-toggle">▾</span>
+      </div>
+      <div class="endpoint-body">
+        <p class="endpoint-summary">Extracts a 768-dimensional dense embedding from a WAV audio clip using an EmbeddingGemma model. Audio vectors share the same unit-sphere space as EmbeddingGemma text and image embeddings, enabling cross-modal retrieval (e.g. audio ↔ text similarity). Requires an EmbeddingGemma model to be loaded.</p>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body (Binary or Multipart)</div>
+          <table class="param-table">
+            <thead><tr><th>Field / Body</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="param-name">file / raw body</td><td class="param-type">binary (WAV)</td><td>The RIFF WAV audio bytes. Send as a multipart <code>file</code> field or as the raw request body.</td></tr>
+              <tr><td class="param-name">model</td><td class="param-type">string <span class="field-optional">optional</span></td><td>EmbeddingGemma model ID (multipart only). Defaults to the first loaded EmbeddingGemma model.</td></tr>
+              <tr><td class="param-name">encoding_format</td><td class="param-type">string <span class="field-optional">optional</span></td><td><code>float</code> (default) or <code>base64</code> (little-endian float32 array). Set via multipart field or <code>?encoding_format=base64</code> query string.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response (JSON)</div>
+          <div class="code-block">{
+  "object": "list",
+  "data": [
+    {
+      "object": "embedding",
+      "index": 0,
+      "embedding": [0.012345, -0.034567, 0.008912, ...]
+    }
+  ],
+  "model": "embeddinggemma_q8_0"
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Errors</div>
+          <table class="param-table">
+            <thead><tr><th>Status</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="param-name">400</td><td>No EmbeddingGemma model loaded, missing audio data, or malformed multipart form.</td></tr>
+              <tr><td class="param-name">500</td><td>Audio embedding extraction failed (e.g. invalid WAV).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -s -F "file=@samples/jfk.wav" \
+  -F "encoding_format=float" \
+  http://localhost:3141/v1/audio/embeddings</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/vision/detections ══════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-vision">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/vision/detections</span>
+        <span class="endpoint-summary">YOLOS object detection (multipart/form-data)</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Detect objects and return bounding boxes with class labels and confidence scores using YOLOS (Vision Transformer). Accepts JPEG or PNG images as <code>multipart/form-data</code>.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Form Fields &amp; Query Params</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">file</td><td class="field-type">file (form)</td><td><span class="field-required">required</span></td><td class="field-desc">JPEG or PNG image.</td></tr>
+              <tr><td class="field-name">model</td><td class="field-type">string (form)</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID.</td></tr>
+              <tr><td class="field-name">threshold</td><td class="field-type">number (query)</td><td><span class="field-optional">optional</span></td><td class="field-desc">Confidence threshold [0.0–1.0]. Default: <code>0.5</code>. Example: <code>?threshold=0.4</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response</div>
+          <div class="code-block-header"><span class="code-lang">JSON</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "model": "yolos_tiny_q8_0",
+  "detections": [
+    {
+      "label": "cat",
+      "score": 0.921,
+      "box": [142, 85, 390, 430]   // [xmin, ymin, xmax, ymax] pixels
+    },
+    {
+      "label": "dog",
+      "score": 0.874,
+      "box": [410, 60, 620, 400]
+    }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl "http://localhost:3141/v1/vision/detections?threshold=0.5" \
+  -F "file=@/path/to/image.jpg"</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span>Detection results returned</div>
+            <div class="resp-code-row"><span class="code-num code-400">400</span>No image file provided or unsupported format</div>
+            <div class="resp-code-row"><span class="code-num code-404">404</span>No YOLOS model loaded</div>
+            <div class="resp-code-row"><span class="code-num code-500">500</span>Inference error</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/vision/classifications ════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-classify">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-pill pill-post">POST</span>
+        <span class="endpoint-path">/v1/vision/classifications</span>
+        <span class="endpoint-summary">Classify image into 1,000 ImageNet categories using Vision Transformer (ViT-Tiny)</span>
+      </div>
+      <div class="endpoint-body">
+        <p class="description-text">Classify an uploaded image into 1,000 ImageNet categories using a loaded <code>vit</code>-arch model. Returns top predicted classes with confidence probabilities.</p>
+        <div class="endpoint-section">
+          <div class="section-title">Query Parameters</div>
+          <table class="schema-table">
+            <thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">top_k</td><td class="field-type">integer</td><td>5</td><td class="field-desc">Number of top predicted categories to return (1–50).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body</div>
+          <p class="description-text">Send image bytes directly (e.g. <code>Content-Type: image/jpeg</code>) or multipart/form-data with a <code>file</code> field.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response (JSON)</div>
+          <div class="code-block-header"><span class="code-lang">json</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "model": "vit_tiny_patch16_224_q8_0",
+  "count": 3,
+  "classifications": [
+    {
+      "label": "tabby, tabby cat",
+      "class_id": 281,
+      "score": 0.7988
+    },
+    {
+      "label": "Egyptian cat",
+      "class_id": 285,
+      "score": 0.0938
+    },
+    {
+      "label": "tiger cat",
+      "class_id": 282,
+      "score": 0.0836
+    }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -X POST "http://localhost:3141/v1/vision/classifications?top_k=5" \
+  --data-binary @image.jpg \
+  -H "Content-Type: image/jpeg"</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/vision/zero-shot ═══════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-zero-shot">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-pill pill-post">POST</span>
+        <span class="endpoint-path">/v1/vision/zero-shot</span>
+        <span class="endpoint-desc">Zero-shot image classification with open-vocabulary text labels (TinyCLIP)</span>
+        <span class="endpoint-toggle">▾</span>
+      </div>
+      <div class="endpoint-body">
+        <p class="endpoint-summary">Classifies an image against arbitrary candidate text labels in a single forward pass without re-training.</p>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body (Multipart Form or Query Params)</div>
+          <table class="param-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="param-name">file</td><td class="param-type">binary (JPEG/PNG)</td><td>The image file to classify.</td></tr>
+              <tr><td class="param-name">candidate_labels</td><td class="param-type">string</td><td>Comma-separated list of candidate text descriptions (e.g. <code>a cat,a dog,a car</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response (JSON)</div>
+          <div class="code-block">{
+  "model": "tinyclip_8m_3m_q8_0",
+  "count": 3,
+  "top_label": "a photo of cats",
+  "top_score": 0.9969,
+  "results": [
+    {
+      "label": "a photo of cats",
+      "score": 0.9969
+    },
+    {
+      "label": "a photo of dogs",
+      "score": 0.0030
+    },
+    {
+      "label": "a car",
+      "score": 0.0001
+    }
+  ]
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -s -F "file=@cats.jpg" \
+  -F "candidate_labels=a photo of cats,a photo of dogs,a car" \
+  http://localhost:3141/v1/vision/zero-shot</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/images/embeddings ══════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-img-embeddings">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-pill pill-post">POST</span>
+        <span class="endpoint-path">/v1/images/embeddings</span>
+        <span class="endpoint-desc">Extract image embedding vector (TinyCLIP ViT or EmbeddingGemma)</span>
+        <span class="endpoint-toggle">▾</span>
+      </div>
+      <div class="endpoint-body">
+        <p class="endpoint-summary">Extracts a dense embedding vector from an image for vector search, multimodal retrieval, and clustering. Uses an EmbeddingGemma model (768-dim, shared space with EmbeddingGemma text/audio embeddings) when available, otherwise falls back to TinyCLIP (256-dim, L2-normalized). Also available at the alias <code>/v1/vision/embeddings</code>.</p>
+        <div class="endpoint-section">
+          <div class="section-title">Request Body (Binary or Multipart)</div>
+          <table class="param-table">
+            <thead><tr><th>Field / Body</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="param-name">file / raw body</td><td class="param-type">binary (JPEG/PNG)</td><td>The image bytes. Send as a multipart <code>file</code> field or as the raw request body.</td></tr>
+              <tr><td class="param-name">model</td><td class="param-type">string <span class="field-optional">optional</span></td><td>EmbeddingGemma or TinyCLIP model ID (multipart only). Defaults to the first loaded EmbeddingGemma model, then TinyCLIP.</td></tr>
+              <tr><td class="param-name">encoding_format</td><td class="param-type">string <span class="field-optional">optional</span></td><td><code>float</code> (default) or <code>base64</code> (little-endian float32 array). Set via multipart field or <code>?encoding_format=base64</code> query string.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response (JSON)</div>
+          <div class="code-block">{
+  "object": "list",
+  "data": [
+    {
+      "object": "embedding",
+      "index": 0,
+      "embedding": [-0.003676, 0.013021, 0.050448, ...]
+    }
+  ],
+  "model": "tinyclip_8m_3m_q8_0"
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -s -F "file=@image.jpg" http://localhost:3141/v1/images/embeddings</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ POST /v1/vlm/generate ════════════════════════════════════════ -->
+    <div class="endpoint-card" id="ep-vlm-generate">
+      <div class="endpoint-header" onclick="toggleCard(this)">
+        <span class="method-badge badge-post">POST</span>
+        <span class="endpoint-path">/v1/vlm/generate</span>
+        <span class="endpoint-summary">SmolVLM multimodal image-to-text generation &amp; visual Q&amp;A</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="endpoint-body">
+        <div class="endpoint-section">
+          <div class="section-title">Description</div>
+          <p class="description-text">Multimodal visual question answering and image-to-text generation using SmolVLM (SigLIP vision encoder + SmolLM2 language decoder). Accepts an image via <code>multipart/form-data</code> (file upload) or <code>application/json</code> (base64-encoded image string) alongside a text prompt. Supports both synchronous JSON output and real-time Server-Sent Events (SSE) token streaming.</p>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Request Fields &amp; Parameters</div>
+          <table class="schema-table">
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td class="field-name">file</td><td class="field-type">binary (form)</td><td><span class="field-optional">optional*</span></td><td class="field-desc">Input image file (JPEG, PNG, or BMP) when using <code>multipart/form-data</code>.</td></tr>
+              <tr><td class="field-name">image</td><td class="field-type">string (json)</td><td><span class="field-optional">optional*</span></td><td class="field-desc">Base64-encoded image bytes when using <code>application/json</code> (*either <code>file</code> or <code>image</code> is required).</td></tr>
+              <tr><td class="field-name">prompt</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Text instruction or question. Default: <code>"Describe this image in detail."</code>.</td></tr>
+              <tr><td class="field-name">model</td><td class="field-type">string</td><td><span class="field-optional">optional</span></td><td class="field-desc">Model ID. Auto-selects loaded SmolVLM model if omitted.</td></tr>
+              <tr><td class="field-name">max_tokens</td><td class="field-type">integer</td><td><span class="field-optional">optional</span></td><td class="field-desc">Maximum new tokens to generate [1–1024]. Default: <code>128</code>.</td></tr>
+              <tr><td class="field-name">temperature</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Sampling temperature [0.0–1.5]. Default: <code>0.7</code>.</td></tr>
+              <tr><td class="field-name">top_p</td><td class="field-type">number</td><td><span class="field-optional">optional</span></td><td class="field-desc">Nucleus sampling probability [0.1–1.0]. Default: <code>0.9</code>.</td></tr>
+              <tr><td class="field-name">stream</td><td class="field-type">boolean</td><td><span class="field-optional">optional</span></td><td class="field-desc">If <code>true</code>, tokens are streamed via Server-Sent Events (SSE). Default: <code>false</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response (JSON — stream: false)</div>
+          <div class="code-block-header"><span class="code-lang">json</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">{
+  "model": "smolvlm_256m_q8_0",
+  "prompt": "Describe this image in detail.",
+  "text": "The image captures two tabby cats resting comfortably beside each other on a soft couch.",
+  "tokens": 28
+}</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">SSE Stream Format (stream: true)</div>
+          <div class="code-block-header"><span class="code-lang">text</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">data: {"id":"vlm-7b3f91a2","object":"vlm.completion.chunk","created":1742644800,"model":"smolvlm_256m_q8_0","choices":[{"index":0,"delta":{"content":""},"finish_reason":null}]}
+data: {"id":"vlm-7b3f91a2","object":"vlm.completion.chunk","created":1742644800,"model":"smolvlm_256m_q8_0","choices":[{"index":0,"delta":{"content":"The"},"finish_reason":null}]}
+data: {"id":"vlm-7b3f91a2","object":"vlm.completion.chunk","created":1742644800,"model":"smolvlm_256m_q8_0","choices":[{"index":0,"delta":{"content":" image"},"finish_reason":null}]}
+data: {"id":"vlm-7b3f91a2","object":"vlm.completion.chunk","created":1742644800,"model":"smolvlm_256m_q8_0","choices":[{"index":0,"delta":{"content":" shows"},"finish_reason":null}]}
+data: {"id":"vlm-7b3f91a2","object":"vlm.completion.chunk","created":1742644800,"model":"smolvlm_256m_q8_0","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"completion_tokens":28}}
+data: [DONE]</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Try It</div>
+          <div class="try-panel">
+            <div class="try-field">
+              <label class="try-label">Image File</label>
+              <input class="try-input" id="try-vlm-file" type="file" accept="image/jpeg,image/png,image/bmp">
+            </div>
+            <div class="try-field">
+              <label class="try-label">Prompt / Question</label>
+              <input class="try-input" id="try-vlm-prompt" value="Describe this image in detail." type="text">
+            </div>
+            <div class="try-row">
+              <div class="try-field">
+                <label class="try-label">Temperature</label>
+                <input class="try-input" id="try-vlm-temp" value="0.7" type="number" min="0" max="1.5" step="0.05">
+              </div>
+              <div class="try-field">
+                <label class="try-label">Max Tokens</label>
+                <input class="try-input" id="try-vlm-maxtok" value="128" type="number" min="16" max="512" step="16">
+              </div>
+            </div>
+            <div class="try-field" style="margin-top:0.3rem;">
+              <label class="try-label" style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;text-transform:none;">
+                <input type="checkbox" id="try-vlm-stream" checked style="accent-color:var(--accent);"> Stream response via SSE
+              </label>
+            </div>
+            <button class="btn-try" onclick="tryVLM(this)">▶ Send Request</button>
+            <div class="try-response" id="try-vlm-resp"></div>
+          </div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL (Multipart Upload)</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">curl -s -F "file=@cats.jpg" \
+  -F "prompt=Describe what each cat is doing in detail." \
+  -F "temperature=0.7" \
+  -F "max_tokens=128" \
+  http://localhost:3141/v1/vlm/generate</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">cURL (JSON with Base64 Image)</div>
+          <div class="code-block-header"><span class="code-lang">bash</span><button class="btn-copy" onclick="copyCode(this)">Copy</button></div>
+          <div class="code-block">IMAGE_B64=$(base64 -w 0 image.jpg)
+curl -s -X POST http://localhost:3141/v1/vlm/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "image": "'"$IMAGE_B64"'",
+    "prompt": "What objects are visible in this scene?",
+    "max_tokens": 128,
+    "temperature": 0.7,
+    "stream": false
+  }'</div>
+        </div>
+        <div class="endpoint-section">
+          <div class="section-title">Response Codes</div>
+          <div class="resp-codes">
+            <div class="resp-code-row"><span class="code-num code-200">200</span>Generation succeeded (JSON response or SSE text/event-stream)</div>
+            <div class="resp-code-row"><span class="code-num code-400">400</span>Missing image data, invalid JSON, or unsupported image format</div>
+            <div class="resp-code-row"><span class="code-num code-404">404</span>No compatible SmolVLM model loaded in engine</div>
+            <div class="resp-code-row"><span class="code-num code-500">500</span>Image decoding failure or out of memory during forward pass</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ── Utilities ────────────────────────────────────────────────────────────
+  function toggleCard(header) {
+    header.parentElement.classList.toggle('open');
+  }
+
+  function toggleMobileSidenav() {
+    const nav = document.getElementById('docs-sidenav');
+    const backdrop = document.getElementById('docs-drawer-backdrop');
+    if (!nav) return;
+    const isOpen = nav.classList.toggle('mobile-open');
+    if (backdrop) backdrop.classList.toggle('open', isOpen);
+  }
+
+  function closeMobileSidenav() {
+    const nav = document.getElementById('docs-sidenav');
+    const backdrop = document.getElementById('docs-drawer-backdrop');
+    if (nav) nav.classList.remove('mobile-open');
+    if (backdrop) backdrop.classList.remove('open');
+  }
+
+  function scrollToCard(id) {
+    closeMobileSidenav();
+    const el = document.getElementById(id);
+    if (el) {
+      if (!el.classList.contains('open')) el.classList.add('open');
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function copyCode(btn) {
+    const block = btn.closest('.endpoint-section').querySelector('.code-block');
+    if (!block) return;
+    navigator.clipboard.writeText(block.textContent.trim()).then(() => {
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      showToast('Copied to clipboard');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  function showResponse(respEl, ok, status, body) {
+    respEl.style.display = 'block';
+    respEl.innerHTML = `
+      <div class="response-status ${ok ? 'status-ok' : 'status-err'}">
+        ${ok ? '✓' : '✕'} HTTP ${status}
+      </div>
+      <div class="response-body">${escHtml(body)}</div>`;
+  }
+
+  function showAudioResponse(respEl, ok, status, audioUrl) {
+    respEl.style.display = 'block';
+    respEl.innerHTML = `
+      <div class="response-status ${ok ? 'status-ok' : 'status-err'}">
+        ${ok ? '✓' : '✕'} HTTP ${status}
+      </div>
+      <audio class="response-audio" controls src="${audioUrl}"></audio>
+      <div style="margin-top:0.4rem;">
+        <a href="${audioUrl}" download="speech.wav" style="color:var(--accent);font-size:0.8rem;">⬇ Download WAV</a>
+      </div>`;
+  }
+
+  function setLoading(btn, loading) {
+    btn.disabled = loading;
+    btn.innerHTML = loading
+      ? '<span class="spinner"></span> Sending…'
+      : '▶ Send Request';
+  }
+
+  function setLoadingLabel(btn, loading, label) {
+    btn.disabled = loading;
+    btn.innerHTML = loading ? `<span class="spinner"></span> ${label}…` : `▶ ${label}`;
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function fmtJson(obj) {
+    return JSON.stringify(obj, null, 2);
+  }
+
+  // ── Server health ─────────────────────────────────────────────────────────
+  async function checkHealth() {
+    const dot  = document.getElementById('status-dot');
+    const text = document.getElementById('status-text');
+    try {
+      const r = await fetch('/health', { signal: AbortSignal.timeout(4000) });
+      const d = await r.json();
+      dot.classList.add('online');
+      text.textContent = `Online — ${d.models?.length ?? 0} model(s) loaded`;
+    } catch {
+      dot.classList.remove('online');
+      text.textContent = 'Server offline or unreachable';
+    }
+  }
+  checkHealth();
+  setInterval(checkHealth, 10000);
+
+  // ── Try-it handlers ───────────────────────────────────────────────────────
+  async function tryHealth(btn) {
+    const resp = document.getElementById('try-health-resp');
+    setLoading(btn, true);
+    try {
+      const r = await fetch('/health');
+      const body = await r.text();
+      showResponse(resp, r.ok, r.status, JSON.stringify(JSON.parse(body), null, 2));
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryModels(btn) {
+    const resp = document.getElementById('try-models-resp');
+    setLoading(btn, true);
+    try {
+      const r = await fetch('/v1/models');
+      const body = await r.text();
+      showResponse(resp, r.ok, r.status, JSON.stringify(JSON.parse(body), null, 2));
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryChat(btn) {
+    const resp   = document.getElementById('try-chat-resp');
+    const system = document.getElementById('try-chat-system').value.trim();
+    const user   = document.getElementById('try-chat-user').value.trim();
+    const temp   = parseFloat(document.getElementById('try-chat-temp').value);
+    const maxTok = parseInt(document.getElementById('try-chat-maxtok').value);
+
+    if (!user) { showResponse(resp, false, 0, 'Please enter a user message.'); return; }
+
+    setLoading(btn, true);
+    resp.style.display = 'block';
+    resp.innerHTML = '<div class="response-status status-ok">● Streaming…</div><div class="response-body" id="try-chat-body"></div>';
+    const bodyEl = document.getElementById('try-chat-body');
+
+    try {
+      const messages = [];
+      if (system) messages.push({ role: 'system', content: system });
+      messages.push({ role: 'user', content: user });
+
+      const r = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages, temperature: temp, max_tokens: maxTok, stream: true })
+      });
+
+      if (!r.ok) { const t = await r.text(); showResponse(resp, false, r.status, t); return; }
+
+      const reader  = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', text = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const ds = line.slice(6).trim();
+          if (ds === '[DONE]') break;
+          try {
+            const p = JSON.parse(ds);
+            text += p.choices?.[0]?.delta?.content || '';
+            bodyEl.textContent = text;
+          } catch(_) {}
+        }
+      }
+      resp.querySelector('.response-status').textContent = '✓ HTTP 200 (stream complete)';
+      resp.querySelector('.response-status').className = 'response-status status-ok';
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryTranslate(btn) {
+    const resp       = document.getElementById('try-translate-resp');
+    const sourceLang = document.getElementById('try-translate-src').value.trim() || 'auto';
+    const targetLang = document.getElementById('try-translate-dst').value.trim() || 'English';
+    const text       = document.getElementById('try-translate-text').value.trim();
+    if (!text) { showResponse(resp, false, 0, 'Please enter text to translate.'); return; }
+
+    setLoading(btn, true);
+    try {
+      const r = await fetch('/v1/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, source_lang: sourceLang, target_lang: targetLang, stream: false })
+      });
+      const body = await r.text();
+      try {
+        showResponse(resp, r.ok, r.status, fmtJson(JSON.parse(body)));
+      } catch(_) {
+        showResponse(resp, r.ok, r.status, body);
+      }
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryEmbeddings(btn) {
+    const resp  = document.getElementById('try-embed-resp');
+    const lines = document.getElementById('try-embed-input').value.trim().split('\n').filter(Boolean);
+    if (!lines.length) { showResponse(resp, false, 0, 'Please enter at least one sentence.'); return; }
+
+    setLoading(btn, true);
+    try {
+      const r = await fetch('/v1/embeddings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: lines.length === 1 ? lines[0] : lines })
+      });
+      const d = await r.json();
+      // Truncate embeddings for display
+      if (d.data) d.data.forEach(item => {
+        if (item.embedding?.length > 8)
+          item.embedding = [...item.embedding.slice(0, 8), `… (${item.embedding.length} dims)`];
+      });
+      showResponse(resp, r.ok, r.status, fmtJson(d));
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryQA(btn) {
+    const resp     = document.getElementById('try-qa-resp');
+    const context  = document.getElementById('try-qa-context').value.trim();
+    const question = document.getElementById('try-qa-question').value.trim();
+    if (!context || !question) { showResponse(resp, false, 0, 'Please fill in context and question.'); return; }
+
+    setLoading(btn, true);
+    try {
+      const r = await fetch('/v1/qa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context, question })
+      });
+      showResponse(resp, r.ok, r.status, fmtJson(await r.json()));
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Send Request'; btn.disabled = false; }
+  }
+
+  async function tryTTS(btn) {
+    const resp  = document.getElementById('try-tts-resp');
+    const input = document.getElementById('try-tts-input').value.trim();
+    const voice = document.getElementById('try-tts-voice').value;
+    const speed = parseFloat(document.getElementById('try-tts-speed').value);
+    if (!input) { showResponse(resp, false, 0, 'Please enter text to synthesize.'); return; }
+
+    setLoadingLabel(btn, true, 'Synthesize');
+    try {
+      const r = await fetch('/v1/audio/speech', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input, voice, speed, response_format: 'wav' })
+      });
+      if (!r.ok) { showResponse(resp, false, r.status, await r.text()); return; }
+      const blob = await r.blob();
+      const url  = URL.createObjectURL(blob);
+      showAudioResponse(resp, true, r.status, url);
+    } catch(e) { showResponse(resp, false, 0, e.message); }
+    finally { btn.innerHTML = '▶ Synthesize'; btn.disabled = false; }
+  }
+
+  async function tryVLM(btn) {
+    const resp     = document.getElementById('try-vlm-resp');
+    const fileEl   = document.getElementById('try-vlm-file');
+    const prompt   = document.getElementById('try-vlm-prompt').value.trim();
+    const temp     = parseFloat(document.getElementById('try-vlm-temp').value);
+    const maxTok   = parseInt(document.getElementById('try-vlm-maxtok').value);
+    const stream   = document.getElementById('try-vlm-stream').checked;
+
+    if (!fileEl.files || fileEl.files.length === 0) {
+      showResponse(resp, false, 0, 'Please select an image file (JPEG, PNG, or BMP).');
+      return;
+    }
+
+    const file = fileEl.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('prompt', prompt || 'Describe this image in detail.');
+    formData.append('temperature', temp.toString());
+    formData.append('max_tokens', maxTok.toString());
+    formData.append('stream', stream ? 'true' : 'false');
+
+    setLoading(btn, true);
+
+    if (stream) {
+      resp.style.display = 'block';
+      resp.innerHTML = '<div class="response-status status-ok">● Streaming…</div><div class="response-body" id="try-vlm-body"></div>';
+      const bodyEl = document.getElementById('try-vlm-body');
+
+      try {
+        const r = await fetch('/v1/vlm/generate', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!r.ok) {
+          const t = await r.text();
+          showResponse(resp, false, r.status, t);
+          return;
+        }
+
+        const reader  = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '', text = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const ds = line.slice(6).trim();
+            if (ds === '[DONE]') break;
+            try {
+              const p = JSON.parse(ds);
+              text += p.choices?.[0]?.delta?.content || '';
+              bodyEl.textContent = text;
+            } catch(_) {}
+          }
+        }
+        resp.querySelector('.response-status').textContent = '✓ HTTP 200 (stream complete)';
+        resp.querySelector('.response-status').className = 'response-status status-ok';
+      } catch(e) {
+        showResponse(resp, false, 0, e.message);
+      } finally {
+        btn.innerHTML = '▶ Send Request';
+        btn.disabled = false;
+      }
+    } else {
+      try {
+        const r = await fetch('/v1/vlm/generate', {
+          method: 'POST',
+          body: formData
+        });
+        const text = await r.text();
+        try {
+          const d = JSON.parse(text);
+          showResponse(resp, r.ok, r.status, fmtJson(d));
+        } catch(_) {
+          showResponse(resp, r.ok, r.status, text);
+        }
+      } catch(e) {
+        showResponse(resp, false, 0, e.message);
+      } finally {
+        btn.innerHTML = '▶ Send Request';
+        btn.disabled = false;
+      }
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[package]
+name = "miniai"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+default = ["image"]
+image = ["dep:zune-jpeg", "dep:zune-png"]
+
+[dependencies]
+zune-jpeg = { version = "0.4", optional = true }
+zune-png = { version = "0.4", optional = true }
+
+[dev-dependencies]

@@ -1,0 +1,23 @@
+/**
+ * miniai — Web UI Master Stylesheet
+ *
+ * Modularized component structure mirroring web/modules/*.js.
+ * Zero-dependency, zero-build, 100% offline-compatible CSS imports.
+ */
+
+@import url("styles/tokens.css");
+@import url("styles/base.css");
+@import url("styles/shell.css");
+@import url("styles/components.css");
+@import url("styles/chat.css");
+@import url("styles/embeddings.css");
+@import url("styles/vision.css");
+@import url("styles/audio.css");
+@import url("styles/decide.css");
+@import url("styles/completion.css");
+@import url("styles/voice.css");
+@import url("styles/markdown.css");
+@import url("styles/toast.css");
+@import url("styles/results.css");
+@import url("styles/models.css");
+@import url("styles/responsive.css");

@@ -1,0 +1,369 @@
+/* ── 7. Laya Decision Dashboard ──────────────────────────────────────────── */
+.panel-header-with-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.1rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.decide-presets-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1.35rem;
+  flex-wrap: wrap;
+}
+
+.decide-preset-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.btn-preset-pill {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 9999px;
+  padding: 0.38rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.btn-preset-pill:hover {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: var(--accent);
+  color: #bfdbfe;
+}
+
+.btn-preset-pill.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: var(--accent);
+  color: #93c5fd;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.decide-workspace { align-items: start; }
+
+.decide-questions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.85rem;
+  margin-bottom: 0.55rem;
+}
+
+.decide-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 0.35rem;
+}
+
+.decide-q-item {
+  background: rgba(9, 14, 23, 0.6);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.85rem;
+  transition: border-color var(--transition);
+}
+
+.decide-q-item:hover {
+  border-color: var(--border-color-light);
+}
+
+.decide-q-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.decide-q-title {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #38bdf8;
+}
+
+.decide-q-type-badge {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-type-choice {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.badge-type-score {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde047;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.badge-type-noul {
+  background: rgba(168, 85, 247, 0.18);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+.decide-q-inst {
+  font-size: 0.82rem;
+  color: var(--text-main);
+  margin-bottom: 0.25rem;
+}
+
+.decide-q-crit {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.decide-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4rem 1.5rem;
+  background: rgba(9, 14, 23, 0.4);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+}
+
+.decide-placeholder .placeholder-icon {
+  font-size: 2.8rem;
+  margin-bottom: 0.85rem;
+  color: var(--accent);
+}
+
+.decide-placeholder h3 {
+  color: var(--text-main);
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.decide-placeholder p {
+  max-width: 440px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.decide-rl-banner {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.1rem 1.35rem;
+  border-radius: var(--radius-lg);
+  margin-bottom: 1.35rem;
+  transition: all var(--transition);
+}
+
+.decide-rl-banner.status-act {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.15);
+}
+
+.decide-rl-banner.status-escalate {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.15);
+}
+
+.rl-banner-icon { font-size: 2.2rem; line-height: 1; }
+.rl-banner-content { flex: 1; }
+
+.rl-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin-bottom: 0.25rem;
+}
+
+.decide-rl-banner.status-act .rl-banner-title { color: #4ade80; }
+.decide-rl-banner.status-escalate .rl-banner-title { color: #fbbf24; }
+
+.rl-banner-badge {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 0.18rem 0.6rem;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-weight: 700;
+}
+
+.rl-banner-desc { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+
+.decide-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+}
+
+.decide-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.35rem;
+  box-shadow: var(--shadow);
+}
+
+.decide-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.95rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.decide-card-id-wrap { display: flex; align-items: center; gap: 0.6rem; }
+
+.decide-card-id {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: var(--text-main);
+}
+
+.decide-card-choice-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.decide-card-confidence {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.decide-prob-rows { display: flex; flex-direction: column; gap: 0.6rem; }
+.decide-prob-row { display: flex; flex-direction: column; gap: 0.25rem; }
+.decide-prob-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; }
+
+.decide-prob-label {
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.decide-prob-label.winner { color: #86efac; font-weight: 800; }
+.decide-prob-desc { font-family: sans-serif; font-size: 0.76rem; color: var(--text-muted); font-style: italic; }
+.decide-prob-val { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted); }
+.decide-prob-val.winner { color: #86efac; font-weight: 800; }
+
+.decide-prob-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.decide-prob-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #475569;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.decide-prob-fill.winner {
+  background: linear-gradient(90deg, #3b82f6, #22c55e);
+}
+
+/* ── Light Theme Overrides (Laya Decision Dashboard) ─────────────────────── */
+:root[data-theme="light"] .btn-preset-pill:hover {
+  background: rgba(59, 130, 246, 0.1);
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .btn-preset-pill.active {
+  background: rgba(59, 130, 246, 0.16);
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .decide-q-item {
+  background: var(--bg-input);
+}
+
+:root[data-theme="light"] .decide-q-title {
+  color: #0284c7;
+}
+
+:root[data-theme="light"] .badge-type-choice {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .badge-type-score {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+:root[data-theme="light"] .badge-type-noul {
+  background: rgba(168, 85, 247, 0.12);
+  color: #7e22ce;
+}
+
+:root[data-theme="light"] .decide-placeholder {
+  background: var(--bg-input);
+}
+
+:root[data-theme="light"] .decide-rl-banner.status-act .rl-banner-title { color: #15803d; }
+:root[data-theme="light"] .decide-rl-banner.status-escalate .rl-banner-title { color: #b45309; }
+
+:root[data-theme="light"] .rl-banner-badge {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .decide-card-choice-badge {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+
+:root[data-theme="light"] .decide-prob-label.winner,
+:root[data-theme="light"] .decide-prob-val.winner {
+  color: #15803d;
+}
+
+:root[data-theme="light"] .decide-prob-track {
+  background: var(--bg-tertiary);
+}
+
+:root[data-theme="light"] .decide-prob-fill {
+  background: #94a3b8;
+}
+

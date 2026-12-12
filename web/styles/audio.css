@@ -1,0 +1,117 @@
+/* ── 6. Audio Preview & Media Source Panels ─────────────────────────────── */
+.media-source-panel {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  margin-bottom: 0.85rem;
+  overflow: hidden;
+}
+
+.media-source-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.1rem;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.media-source-title { font-weight: 700; font-size: 0.92rem; color: var(--text-main); }
+
+.mic-controls, .camera-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-record {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: var(--error);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  padding: 0.45rem 0.95rem;
+  font-size: 0.85rem;
+}
+
+.btn-record:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.28);
+}
+
+.btn-record.recording {
+  background-color: var(--error);
+  color: #fff;
+  border-color: var(--error);
+  animation: pulse-record 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-record {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+}
+
+.btn-stop {
+  background-color: rgba(100, 116, 139, 0.2);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  padding: 0.45rem 0.95rem;
+  font-size: 0.85rem;
+}
+
+.btn-stop:hover:not(:disabled) {
+  background-color: rgba(100, 116, 139, 0.4);
+  color: var(--text-main);
+}
+
+.mic-timer {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--error);
+  min-width: 2.8rem;
+  text-align: center;
+}
+
+.waveform-container { padding: 0 1.1rem 0.85rem; }
+
+.waveform-canvas {
+  width: 100%;
+  height: 60px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(0, 0, 0, 0.3);
+  display: block;
+}
+
+:root[data-theme="light"] .waveform-canvas {
+  background-color: var(--bg-tertiary);
+}
+
+.camera-preview-container { padding: 0 1.1rem 0.85rem; }
+
+.camera-video {
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background-color: #000;
+  display: block;
+}
+
+.input-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.85rem 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.input-divider::before, .input-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-color);
+}
+

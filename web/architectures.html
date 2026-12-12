@@ -1,0 +1,3811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="miniai — Interactive Model Architecture Visualizer & Deep Dive across all 16 supported architectures.">
+  <title>miniai — Architecture Explorer</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <style>
+    :root {
+      --bg-dark:    #121212;
+      --bg-body:    #121212;
+      --bg-card:    #18181b;
+      --bg-card-h:  #202024;
+      --bg-input:   #09090b;
+      --bg-sidebar: #141416;
+      --accent:     #fafafa;
+      --accent-h:   #ffffff;
+      --accent-glow:rgba(255, 255, 255, 0.08);
+      --green:      #10b981;
+      --green-glow: rgba(16, 185, 129, 0.2);
+      --yellow:     #f59e0b;
+      --red:        #ef4444;
+      --purple:     #a855f7;
+      --cyan:       #06b6d4;
+      --pink:       #ec4899;
+      --amber:      #f59e0b;
+      --text:       #fafafa;
+      --muted:      #a1a1aa;
+      --border:     #27272a;
+      --border-lit: #3f3f46;
+      --radius-sm:  6px;
+      --radius:     8px;
+      --radius-lg:  12px;
+      --font-mono:  ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: #121212;
+      background-image: radial-gradient(circle at 50% 0%, rgba(39, 39, 42, 0.45) 0%, rgba(18, 18, 18, 1) 80%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Top Header Navigation ──────────────────────────────────────────────── */
+    .navbar {
+      background: rgba(18, 18, 18, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      filter: drop-shadow(0 0 10px rgba(108, 99, 255, 0.45));
+    }
+
+    .brand-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.7rem;
+      border-radius: 9999px;
+      background: rgba(10, 17, 34, 0.85);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover {
+      color: var(--text);
+      border-color: var(--border-lit);
+      background: var(--bg-card-h);
+    }
+
+    .nav-btn.primary {
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    .nav-btn.primary:hover {
+      background: rgba(59, 130, 246, 0.28);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* ── Main Layout ────────────────────────────────────────────────────────── */
+    .container {
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem 1.25rem 3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* ── Hero Banner (Compact & Sleek) ──────────────────────────────────────── */
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem 1.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .hero-banner::after {
+      content: "";
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-text h2 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.25rem;
+      background: linear-gradient(120deg, #ffffff 40%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-text p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      max-width: 820px;
+      line-height: 1.45;
+    }
+
+    .hero-stats {
+      display: flex;
+      gap: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .hero-stat-card {
+      text-align: right;
+      padding-left: 1.25rem;
+      border-left: 1px solid var(--border);
+    }
+
+    .hero-stat-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #93c5fd;
+      font-family: var(--font-mono);
+      line-height: 1;
+      margin-bottom: 0.2rem;
+    }
+
+    .hero-stat-label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Filter & Search Toolbar ────────────────────────────────────────────── */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.65rem 0.85rem;
+    }
+
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .chip {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 9999px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--border-lit);
+    }
+
+    .chip.active,
+    .chip.active:hover {
+      background: #fafafa;
+      border-color: #ffffff;
+      color: #09090b !important;
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+    }
+
+    .search-box {
+      position: relative;
+      min-width: 260px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.4rem 0.75rem 0.4rem 2rem;
+      color: var(--text);
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 0.8rem;
+    }
+
+    /* ── Compact Architecture Selector Grid ─────────────────────────────────── */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .arch-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .arch-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-lit);
+      background: var(--bg-card-h);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .arch-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(145deg, rgba(30, 41, 59, 1), rgba(24, 38, 62, 1));
+      box-shadow: 0 0 0 1px var(--accent), 0 6px 20px rgba(59, 130, 246, 0.25);
+    }
+
+    .arch-card.is-live {
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .arch-card.is-live::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+    }
+
+    .arch-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .arch-icon-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .arch-icon {
+      font-size: 1.25rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .arch-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .arch-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .arch-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-llm      { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .badge-vision   { background: rgba(236, 72, 153, 0.18); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.3); }
+    .badge-audio    { background: rgba(34, 197, 94, 0.18);  color: #86efac; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .badge-decision { background: rgba(234, 179, 8, 0.18);  color: #fde047; border: 1px solid rgba(234, 179, 8, 0.3); }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 9999px;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86efac;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    .arch-models {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .arch-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-top: 0.15rem;
+    }
+
+    .feat-pill {
+      font-size: 0.62rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+    }
+
+    /* ── Main Architecture Deep-Dive Workspace ──────────────────────────────── */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .main-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      min-width: 0;
+    }
+
+    .content-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.4rem;
+      position: relative;
+    }
+
+    .card-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .card-title-group h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+      max-width: 760px;
+    }
+
+    /* ── View Mode Switcher (Macro vs Micro vs Dual-Stream) ─────────────────── */
+    .view-mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .view-mode-toggle {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.2rem;
+      gap: 0.2rem;
+    }
+
+    .view-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 0.25rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .view-btn:hover {
+      color: var(--text);
+    }
+
+    .view-btn.active,
+    .view-btn.active:hover {
+      background: #fafafa;
+      border-color: #ffffff;
+      color: #09090b !important;
+      font-weight: 700;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+    }
+
+    /* ── Simulator Controls & Progress ──────────────────────────────────────── */
+    .sim-controls-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.35rem;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-sim {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.7rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sim:hover {
+      background: var(--bg-card-h);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-sim.play {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .btn-sim.play:hover {
+      background: rgba(34, 197, 94, 0.3);
+      color: #ffffff;
+    }
+
+    .btn-sim.play.playing {
+      background: rgba(234, 179, 8, 0.2);
+      border-color: rgba(234, 179, 8, 0.5);
+      color: #fde047;
+    }
+
+    .sim-progress-track {
+      width: 140px;
+      height: 4px;
+      background: var(--bg-input);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .sim-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.2s ease;
+    }
+
+    /* ── Live Telemetry Strip ───────────────────────────────────────────────── */
+    .telemetry-strip {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.65rem 0.85rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .telem-item {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .telem-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .telem-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      font-family: var(--font-mono);
+      margin-top: 0.1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── Universal Pipeline Canvas Container ────────────────────────────────── */
+    .pipeline-wrapper {
+      position: relative;
+      overflow-x: auto;
+      padding: 0.5rem 0 1rem;
+    }
+
+    /* Standard Macro Flow Nodes */
+    .pipeline-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 0.4rem;
+      align-items: center;
+    }
+
+    .pipeline-node {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.55rem 0.75rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      position: relative;
+      min-width: 130px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .pipeline-node::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      border-radius: var(--radius) 0 0 var(--radius);
+      background: var(--accent);
+    }
+
+    .stage-input::before     { background: var(--cyan); }
+    .stage-norm::before      { background: var(--purple); }
+    .stage-attention::before { background: var(--accent); }
+    .stage-cache::before     { background: var(--green); }
+    .stage-mlp::before       { background: var(--amber); }
+    .stage-residual::before  { background: var(--muted); }
+    .stage-head::before      { background: var(--pink); }
+    .stage-output::before    { background: var(--green); }
+    .stage-vision::before    { background: var(--pink); }
+    .stage-adapter::before   { background: var(--yellow); }
+    .stage-prosody::before   { background: var(--purple); }
+    .stage-vocoder::before   { background: var(--cyan); }
+    .stage-loop::before      { background: linear-gradient(180deg, var(--accent), var(--purple)); width: 4px; }
+
+    .pipeline-node:hover {
+      border-color: var(--border-lit);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .pipeline-node.selected {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.12);
+      box-shadow: 0 0 0 1px var(--accent), 0 4px 16px var(--accent-glow);
+    }
+
+    .pipeline-node.sim-active {
+      border-color: var(--green) !important;
+      background: rgba(34, 197, 94, 0.22) !important;
+      box-shadow: 0 0 16px var(--green-glow) !important;
+      transform: scale(1.04);
+      z-index: 10;
+    }
+
+    /* Macro Block with Expandable Loop Badge */
+    .pipeline-node.macro-loop-node {
+      border: 1px dashed rgba(59, 130, 246, 0.6);
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.8), rgba(20, 30, 48, 0.9));
+      min-width: 170px;
+    }
+
+    .macro-expand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.62rem;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.18);
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      margin-top: 0.25rem;
+      font-weight: 600;
+    }
+
+    .node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+    }
+
+    .node-idx {
+      font-size: 0.62rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .node-stage-tag {
+      font-size: 0.58rem;
+      padding: 0.05rem 0.3rem;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .node-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .node-dims {
+      font-size: 0.65rem;
+      font-family: var(--font-mono);
+      color: #93c5fd;
+      margin-top: 0.1rem;
+    }
+
+    .pipeline-arrow {
+      color: var(--border-lit);
+      font-size: 0.85rem;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.1rem;
+    }
+
+    /* ── 2D Micro Schematic (Circuit Topology) ──────────────────────────────── */
+    .micro-schematic-container {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      width: 100%;
+      padding: 0.5rem 0;
+    }
+
+    .circuit-stage {
+      background: rgba(10, 17, 34, 0.6);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      position: relative;
+    }
+
+    .circuit-stage-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    /* Residual Bypass Wire */
+    .circuit-bypass-rail {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 24px;
+      margin-bottom: 0.75rem;
+      padding: 0 1.5rem;
+      position: relative;
+    }
+
+    .bypass-line {
+      position: absolute;
+      top: 50%;
+      left: 1rem;
+      right: 1rem;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #64748b, #64748b 6px, transparent 6px, transparent 10px);
+      z-index: 1;
+    }
+
+    .bypass-label {
+      position: relative;
+      z-index: 2;
+      background: #0f172a;
+      padding: 0.1rem 0.6rem;
+      border: 1px solid #475569;
+      border-radius: 9999px;
+      font-size: 0.65rem;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .circuit-trunk {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    /* SwiGLU / MLP Fork Structure */
+    .circuit-fork-container {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: var(--radius);
+      padding: 0.5rem 0.75rem;
+    }
+
+    .fork-branches {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .circuit-junction {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .junction-add {
+      background: #4f46e5;
+      border: 2px solid #818cf8;
+    }
+
+    .junction-mul {
+      background: #d97706;
+      border: 2px solid #fbbf24;
+    }
+
+    /* ── Dual-Stream Topology (Multimodal Models) ───────────────────────────── */
+    .dual-stream-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      width: 100%;
+    }
+
+    .stream-lanes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    .stream-lane {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(10, 17, 34, 0.7);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      position: relative;
+    }
+
+    .stream-lane.lane-vision {
+      border-left: 4px solid var(--pink);
+      background: linear-gradient(90deg, rgba(236, 72, 153, 0.08), rgba(10, 17, 34, 0.7) 40%);
+    }
+
+    .stream-lane.lane-audio {
+      border-left: 4px solid var(--green);
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.08), rgba(10, 17, 34, 0.7) 40%);
+    }
+
+    .stream-lane.lane-text {
+      border-left: 4px solid var(--accent);
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.08), rgba(10, 17, 34, 0.7) 40%);
+    }
+
+    .stream-lane.lane-style {
+      border-left: 4px solid var(--purple);
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.08), rgba(10, 17, 34, 0.7) 40%);
+    }
+
+    .lane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .lane-badge {
+      font-size: 0.62rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .stream-nodes-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    /* Convergence Hub */
+    .convergence-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      padding-top: 0.25rem;
+    }
+
+    .convergence-arrow {
+      color: var(--yellow);
+      font-size: 1.25rem;
+      line-height: 1;
+      animation: bounceDown 1.5s infinite;
+    }
+
+    @keyframes bounceDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(4px); }
+    }
+
+    .convergence-hub {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(45, 30, 65, 0.95));
+      border: 1px solid var(--yellow);
+      border-radius: var(--radius);
+      padding: 0.85rem 1.25rem;
+      box-shadow: 0 0 20px rgba(234, 179, 8, 0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .hub-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fde047;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Inspector Drawer / Selected Block Details ──────────────────────────── */
+    .inspector-card {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95));
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+      margin-top: 0.75rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      animation: fadeIn 0.18s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .inspector-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.65rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .math-formula-box {
+      background: #060b13;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: #38bdf8;
+      margin-bottom: 0.75rem;
+      overflow-x: auto;
+    }
+
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .insp-field {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .insp-label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .insp-val {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      font-family: var(--font-mono);
+      margin-top: 0.1rem;
+      word-break: break-all;
+    }
+
+    .c-dispatch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: #c4b5fd;
+      background: rgba(139, 92, 246, 0.15);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      padding: 0.25rem 0.55rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* ── Right Column: Interactive Hyperparameter Profiler & Memory Math ───── */
+    .sidebar-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .profiler-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+    }
+
+    .profiler-box h4 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Model Presets */
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+      margin: 0.75rem 0 1rem;
+    }
+
+    .preset-btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 4px;
+      padding: 0.2rem 0.45rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      color: var(--text);
+      border-color: var(--border-lit);
+    }
+
+    .preset-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    .slider-group {
+      margin-bottom: 0.85rem;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .slider-label {
+      color: var(--muted);
+    }
+
+    .slider-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #93c5fd;
+    }
+
+    .range-slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 6px var(--accent-glow);
+    }
+
+    .dtype-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.35rem;
+      margin-bottom: 1rem;
+    }
+
+    .dtype-btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.2rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .dtype-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Stacked Memory Breakdown Bar */
+    .mem-bar-wrapper {
+      margin-bottom: 0.85rem;
+    }
+
+    .mem-bar-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .mem-stacked-bar {
+      height: 10px;
+      border-radius: 5px;
+      display: flex;
+      overflow: hidden;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+
+    .mem-seg-mmap  { background: #3b82f6; height: 100%; }
+    .mem-seg-kv    { background: #eab308; height: 100%; }
+    .mem-seg-arena { background: #22c55e; height: 100%; }
+
+    /* Live Memory Calculation Output */
+    .mem-results {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .mem-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .mem-title {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .mem-legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .mem-metric {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .mem-metric.highlight { color: #93c5fd; }
+    .mem-metric.accent    { color: #fde047; }
+    .mem-metric.arena     { color: #86efac; }
+
+    /* ── Code Snippet Tabbed Container ──────────────────────────────────────── */
+    .code-container {
+      background: #060b13;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .code-header {
+      background: rgba(17, 24, 39, 0.85);
+      border-bottom: 1px solid var(--border);
+      padding: 0.45rem 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .code-file-label {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-copy {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 4px;
+      padding: 0.18rem 0.5rem;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+
+    .btn-copy:hover {
+      color: var(--text);
+      border-color: var(--border-lit);
+    }
+
+    pre.code-block {
+      margin: 0;
+      padding: 0.85rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+      overflow-x: auto;
+      max-height: 420px;
+    }
+
+    /* ── Comparison Matrix Table ────────────────────────────────────────────── */
+    .matrix-section {
+      margin-top: 0.5rem;
+    }
+
+    .matrix-table-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.8rem;
+    }
+
+    .matrix-table th {
+      background: var(--bg-sidebar);
+      padding: 0.65rem 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .matrix-table td {
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      white-space: nowrap;
+    }
+
+    .matrix-table tr:hover td {
+      background: rgba(59, 130, 246, 0.06);
+      cursor: pointer;
+    }
+
+    .matrix-table tr.selected td {
+      background: rgba(59, 130, 246, 0.14);
+      font-weight: 600;
+    }
+
+    /* ── Responsive Media Queries ───────────────────────────────────────────── */
+    @media (max-width: 1150px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .telemetry-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .navbar {
+        padding: 0.65rem 0.85rem;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .nav-actions {
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.15rem;
+        gap: 0.4rem;
+      }
+      .nav-btn,
+      .status-badge {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0.32rem 0.6rem;
+        font-size: 0.76rem;
+      }
+      .hero-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 1rem;
+      }
+      .hero-stats {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+      }
+      .hero-stat-card {
+        padding-left: 0;
+        border-left: none;
+        text-align: left;
+      }
+      .telemetry-strip {
+        grid-template-columns: 1fr;
+      }
+      .inspector-grid {
+        grid-template-columns: 1fr;
+      }
+      .container {
+        padding: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header Navigation -->
+  <header class="navbar">
+    <a href="/" class="brand">
+      <img src="logo.svg" alt="miniai Logo" class="brand-logo" width="40" height="40">
+      <div>
+        <div class="brand-title">miniai</div>
+        <span class="brand-sub">Zero-Dependency C Inference Engine</span>
+      </div>
+    </a>
+    <div class="nav-actions">
+      <div class="status-badge" id="server-status-chip">
+        <span class="status-dot" id="server-status-dot"></span>
+        <span id="server-status-text">Engine Ready</span>
+      </div>
+      <a href="/" class="nav-btn">← Web UI</a>
+      <a href="/docs" class="nav-btn">📖 API Docs</a>
+      <a href="/wasm" class="nav-btn">⚡ WASM Studio</a>
+      <a href="/openapi.json" target="_blank" class="nav-btn primary">📄 openapi.json</a>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="container">
+
+    <!-- Hero Banner (Compact & Sleek) -->
+    <section class="hero-banner">
+      <div class="hero-text">
+        <h2>Interactive Architecture Explorer</h2>
+        <p>Explore all 16 transformer and multimodal neural architectures implemented in pure zero-dependency C17. Step through memory layouts, fused SIMD micro-kernels, and scratch arena allocation invariants.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat-card">
+          <div class="hero-stat-val">16</div>
+          <div class="hero-stat-label">Architectures</div>
+        </div>
+        <div class="hero-stat-card">
+          <div class="hero-stat-val">0</div>
+          <div class="hero-stat-label">External Deps</div>
+        </div>
+        <div class="hero-stat-card">
+          <div class="hero-stat-val">3</div>
+          <div class="hero-stat-label">SIMD Backends</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="toolbar">
+      <div class="filter-chips" id="filter-chips">
+        <button class="chip active" data-filter="all">🌟 All (16)</button>
+        <button class="chip" data-filter="llm">💬 Language &amp; LLM (8)</button>
+        <button class="chip" data-filter="vision">👁️ Vision &amp; Multimodal (5)</button>
+        <button class="chip" data-filter="audio">🎙️ Audio &amp; Speech (2)</button>
+        <button class="chip" data-filter="decision">⚡ Decision &amp; Action (1)</button>
+      </div>
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="arch-search" class="search-input" placeholder="Filter by mechanism, kernel, or model...">
+      </div>
+    </div>
+
+    <!-- Architecture Grid Selector (Compact Tiles with Zero Overlap) -->
+    <div class="arch-grid" id="arch-grid">
+      <!-- Injected via JavaScript -->
+    </div>
+
+    <!-- Main Workspace (Selected Architecture Deep-Dive) -->
+    <div class="workspace">
+
+      <!-- Left Column: Interactive Flow, Telemetry & Code -->
+      <div class="main-panel">
+
+        <!-- Flow Visualizer Card -->
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div class="card-title-group">
+              <h3 id="current-arch-title">💬 SmolLM2 / LLaMA / Qwen2.5</h3>
+              <div class="card-subtitle" id="current-arch-sub">Causal Autoregressive LLM Decoder with RoPE, GQA &amp; SwiGLU</div>
+            </div>
+
+            <!-- View Mode Switcher: Macro vs Micro or Dual-Stream -->
+            <div class="view-mode-bar">
+              <div class="view-mode-toggle" id="view-mode-toggle">
+                <button class="view-btn" id="btn-mode-dual" data-mode="dual" style="display: none;">🔀 Multimodal Dual-Stream</button>
+                <button class="view-btn active" id="btn-mode-macro" data-mode="macro">📐 Macro Flow</button>
+                <button class="view-btn" id="btn-mode-micro" data-mode="micro">🔬 2D Micro Schematic</button>
+              </div>
+            </div>
+
+            <!-- Simulation Controls -->
+            <div class="sim-controls-group">
+              <div class="sim-controls">
+                <button class="btn-sim play" id="btn-sim-play" title="Auto-step forward pass">▶ Simulate Pass</button>
+                <button class="btn-sim" id="btn-sim-step" title="Step one block">⏭ Step</button>
+                <button class="btn-sim" id="btn-sim-reset" title="Reset simulation">↺ Reset</button>
+              </div>
+              <div class="sim-progress-track" title="Simulation progress">
+                <div class="sim-progress-fill" id="sim-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Telemetry Strip -->
+          <div class="telemetry-strip" id="telemetry-strip">
+            <div class="telem-item">
+              <span class="telem-label">Active Stage</span>
+              <span class="telem-val" id="telem-stage">Idle (Click Node)</span>
+            </div>
+            <div class="telem-item">
+              <span class="telem-label">Dispatched Micro-Kernel</span>
+              <span class="telem-val" id="telem-kernel">—</span>
+            </div>
+            <div class="telem-item">
+              <span class="telem-label">Tensor Dimension</span>
+              <span class="telem-val" id="telem-dims">—</span>
+            </div>
+            <div class="telem-item">
+              <span class="telem-label">Scratch Arena Offset</span>
+              <span class="telem-val" id="telem-arena">0 KB</span>
+            </div>
+          </div>
+
+          <!-- Interactive Pipeline Canvas -->
+          <div class="pipeline-wrapper">
+            <div class="pipeline-flow" id="pipeline-flow">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Inspector Drawer -->
+          <div class="inspector-card" id="inspector-card">
+            <div class="inspector-title">
+              <span id="insp-name">Select any block above to inspect execution internals</span>
+              <span class="c-dispatch-badge" id="insp-c-badge">miniai_kernel.h</span>
+            </div>
+            <div class="math-formula-box" id="insp-math">
+              RMSNorm(x) = (x / sqrt(mean(x^2) + eps)) * weight
+            </div>
+            <div class="inspector-grid">
+              <div class="insp-field">
+                <span class="insp-label">Primary C Function</span>
+                <span class="insp-val" id="insp-func">miniai_rmsnorm_dispatch()</span>
+              </div>
+              <div class="insp-field">
+                <span class="insp-label">SIMD Acceleration</span>
+                <span class="insp-val" id="insp-simd">AVX2+FMA (256-bit) &amp; NEON (128-bit)</span>
+              </div>
+              <div class="insp-field">
+                <span class="insp-label">Memory Arena Allocation</span>
+                <span class="insp-val" id="insp-memory">Pre-allocated aligned scratch buffer (zero malloc)</span>
+              </div>
+              <div class="insp-field">
+                <span class="insp-label">Quantization / Data Layout</span>
+                <span class="insp-val" id="insp-layout">FP32 Vector / Q8_0 &amp; Q4_0 Matrix</span>
+              </div>
+            </div>
+            <p id="insp-desc" style="font-size: 0.82rem; color: var(--muted); line-height: 1.45;">
+              RMSNorm replaces standard LayerNorm by removing the mean-centering step, reducing memory passes while preserving scale invariance.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Pure C Engine Code Walkthrough -->
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div class="card-title-group">
+              <h3>⚡ Pure C17 Engine Implementation</h3>
+              <div class="card-subtitle" id="code-source-label">Source file: src/models/model_llama.c</div>
+            </div>
+          </div>
+          <div class="code-container">
+            <div class="code-header">
+              <span class="code-file-label">
+                <span>📄</span> <span id="code-filename">src/models/model_llama.c</span>
+              </span>
+              <button class="btn-copy" onclick="copySourceCode()">Copy Code</button>
+            </div>
+            <pre class="code-block" id="source-code-block"><code>/* Loading model forward pass... */</code></pre>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Interactive Hyperparameter Profiler & Memory Math -->
+      <aside class="sidebar-panel">
+
+        <div class="profiler-box">
+          <h4>🧮 Dimension &amp; Memory Calculator</h4>
+          <p style="font-size: 0.75rem; color: var(--muted); margin-bottom: 0.5rem;">
+            Tweak knobs or pick a preset to see RAM, KV cache, and FLOP requirements.
+          </p>
+
+          <!-- Quick Presets -->
+          <div class="presets-row" id="presets-row">
+            <button class="preset-btn active" data-preset="smollm2_135m">SmolLM2-135M</button>
+            <button class="preset-btn" data-preset="llama_1b">LLaMA-3.2-1B</button>
+            <button class="preset-btn" data-preset="qwen3_2b">Qwen3.5-2B</button>
+            <button class="preset-btn" data-preset="gemma4_e2b">Gemma4-E2B</button>
+            <button class="preset-btn" data-preset="nanbeige_3b">Nanbeige-3B</button>
+            <button class="preset-btn" data-preset="lfm3_1_7b">LFM3-1.7B</button>
+            <button class="preset-btn" data-preset="lfm2_5_8b">LFM2.5-MoE</button>
+            <button class="preset-btn" data-preset="qwen_05b">Qwen2.5-0.5B</button>
+            <button class="preset-btn" data-preset="gpt2">GPT-2</button>
+            <button class="preset-btn" data-preset="whisper_tiny">Whisper-Tiny</button>
+            <button class="preset-btn" data-preset="kokoro">Kokoro-82M</button>
+          </div>
+
+          <!-- Precision Selector -->
+          <div style="font-size: 0.74rem; color: var(--muted); margin-bottom: 0.35rem; font-weight: 600;">Weight Quantization</div>
+          <div class="dtype-selector" id="dtype-selector">
+            <button class="dtype-btn" data-dtype="F32">FP32 (32-bit)</button>
+            <button class="dtype-btn active" data-dtype="Q8_0">Q8_0 (8.5-bit)</button>
+            <button class="dtype-btn" data-dtype="Q4_0">Q4_0 (5.0-bit)</button>
+          </div>
+
+          <!-- Slider 1: Context Window / Tokens -->
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label" id="lbl-slider-seq">Context Window (Tokens)</span>
+              <span class="slider-value" id="val-slider-seq">2,048</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-seq" min="128" max="8192" step="128" value="2048">
+          </div>
+
+          <!-- Slider 2: Hidden Dimension -->
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label">Hidden Dimension (D)</span>
+              <span class="slider-value" id="val-slider-dim">576</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-dim" min="192" max="4096" step="64" value="576">
+          </div>
+
+          <!-- Slider 3: Layers -->
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label">Transformer Layers (L)</span>
+              <span class="slider-value" id="val-slider-layers">30</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-layers" min="4" max="64" step="2" value="30">
+          </div>
+
+          <!-- Slider 4: Attention Heads / KV Ratio -->
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label">Attention Heads (H)</span>
+              <span class="slider-value" id="val-slider-heads">9</span>
+            </div>
+            <input type="range" class="range-slider" id="slider-heads" min="3" max="64" step="1" value="9">
+          </div>
+
+          <!-- Stacked Memory Visual Bar -->
+          <div class="mem-bar-wrapper">
+            <div class="mem-bar-label-row">
+              <span>Memory Composition Ratio</span>
+              <span id="mem-total-label">Total: 217.5 MB</span>
+            </div>
+            <div class="mem-stacked-bar">
+              <div class="mem-seg-mmap" id="bar-seg-mmap" style="width: 82%;" title="Weights (mmap)"></div>
+              <div class="mem-seg-kv" id="bar-seg-kv" style="width: 14%;" title="KV Cache"></div>
+              <div class="mem-seg-arena" id="bar-seg-arena" style="width: 4%;" title="Scratch Arena"></div>
+            </div>
+          </div>
+
+          <!-- Calculated Results Card -->
+          <div class="mem-results">
+            <div class="mem-row">
+              <span class="mem-title"><span class="mem-legend-dot" style="background:#3b82f6;"></span> Model Weights (mmap):</span>
+              <span class="mem-metric highlight" id="calc-mmap">184.2 MB</span>
+            </div>
+            <div class="mem-row">
+              <span class="mem-title"><span class="mem-legend-dot" style="background:#eab308;"></span> KV Cache (per sequence):</span>
+              <span class="mem-metric accent" id="calc-kv">25.3 MB</span>
+            </div>
+            <div class="mem-row">
+              <span class="mem-title"><span class="mem-legend-dot" style="background:#22c55e;"></span> Scratch Arena Peak:</span>
+              <span class="mem-metric arena" id="calc-arena">8.0 MB</span>
+            </div>
+            <div class="mem-row">
+              <span class="mem-title">⚡ FLOPs per Token / Step:</span>
+              <span class="mem-metric" id="calc-flops">270 MFLOPs</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Engine Invariant Highlights -->
+        <div class="content-card" style="padding: 1.15rem;">
+          <h4 style="font-size: 0.92rem; margin-bottom: 0.65rem;">🛡️ Engine Invariant Guarantees</h4>
+          <ul style="font-size: 0.76rem; color: var(--muted); list-style: none; display: flex; flex-direction: column; gap: 0.45rem;">
+            <li>✓ <strong>Zero Dynamic Malloc:</strong> Activations execute in 64-byte pre-aligned scratch arena.</li>
+            <li>✓ <strong>Memory-Mapped Weights:</strong> Direct <code>mmap(MAP_SHARED)</code> prevents double-buffering.</li>
+            <li>✓ <strong>SIMD Scalar Parity:</strong> Every AVX2 and NEON kernel matches scalar bit-exact math.</li>
+            <li>✓ <strong>Lock-Free Decodes:</strong> Parallelized feature GEMV amortizes barrier waits.</li>
+          </ul>
+        </div>
+
+      </aside>
+
+    </div>
+
+    <!-- 11-Architecture Comparison Matrix Table -->
+    <section class="matrix-section">
+      <div class="content-card">
+        <div class="card-header-bar">
+          <div class="card-title-group">
+            <h3>📊 Universal 16-Architecture Comparison Matrix</h3>
+            <div class="card-subtitle">Comprehensive cross-architecture mechanism and memory breakdown</div>
+          </div>
+        </div>
+        <div class="matrix-table-wrapper">
+          <table class="matrix-table" id="matrix-table">
+            <thead>
+              <tr>
+                <th>Architecture</th>
+                <th>Modality</th>
+                <th>Representative Models</th>
+                <th>Positional Encoding</th>
+                <th>Normalization</th>
+                <th>Attention Type</th>
+                <th>MLP Activation</th>
+                <th>Primary C Source</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-tbody">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Embedded Vanilla ES6 Engine Script -->
+  <script>
+    // --------------------------------------------------------------------------
+    // Architecture Knowledge Base (All 16 Supported Architectures in miniai)
+    // --------------------------------------------------------------------------
+    const ARCHITECTURES = [
+      {
+        id: "llama",
+        name: "Modern LLM (LLaMA / SmolLM2)",
+        shortName: "LLaMA / SmolLM2",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "💬",
+        badgeClass: "badge-llm",
+        models: "smollm2-135m, llama-3.2-1b, qwen2.5-0.5b",
+        cFile: "src/models/model_llama.c",
+        isMultimodal: false,
+        overview: "Modern autoregressive causal decoder transformer featuring Rotary Positional Embeddings (RoPE), Grouped Query Attention (GQA), SwiGLU gated non-linearities, RMSNorm, and 4-row register unrolled Q8_0/Q4_0 KV caches.",
+        features: ["RoPE", "GQA", "SwiGLU", "RMSNorm", "QKV Bias"],
+        defaults: { seq: 2048, dim: 576, layers: 30, heads: 9, kvHeads: 3, interDim: 1536, vocab: 49152 },
+        codeSnippet: `// Forward pass step for modern LLM decoder (src/models/model_llama.c)
+miniai_tensor_t *miniai_llama_forward_step(
+    miniai_model_t *model, int32_t token, int32_t pos, miniai_kv_cache_t *kv_cache
+) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+    // 1. Token Embedding: x = embed_tokens[token]
+    miniai_tensor_t *x = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){1, hidden_dim}, 2);
+    memcpy(x->data, (float*)model->embed_tokens->data + token * hidden_dim, hidden_dim * sizeof(float));
+
+    for (int l = 0; l < num_layers; ++l) {
+        // Attention Block with Residual Skip
+        miniai_rmsnorm_dispatch(norm_x->data, x->data, layer[l].attn_norm->data, hidden_dim, eps);
+        miniai_gemv_dispatch(q->data, norm_x->data, layer[l].wq, 1, q_dim, hidden_dim);
+        miniai_gemv_dispatch(k->data, norm_x->data, layer[l].wk, 1, kv_dim, hidden_dim);
+        miniai_gemv_dispatch(v->data, norm_x->data, layer[l].wv, 1, kv_dim, hidden_dim);
+        miniai_rope_dispatch(q->data, pos, head_dim, num_heads, theta);
+        miniai_rope_dispatch(k->data, pos, head_dim, num_kv_heads, theta);
+        miniai_kv_cache_store(kv_cache, l, pos, k->data, v->data);
+        miniai_gqa_attention_step(attn_out->data, q->data, kv_cache, l, pos, num_heads, num_kv_heads, head_dim);
+        miniai_gemv_dispatch(proj_out->data, attn_out->data, layer[l].wo, 1, hidden_dim, hidden_dim);
+        miniai_vec_add_dispatch(x->data, x->data, proj_out->data, hidden_dim); // Residual Add 1
+
+        // SwiGLU Feed-Forward Block with Residual Skip
+        miniai_rmsnorm_dispatch(norm_x->data, x->data, layer[l].ffn_norm->data, hidden_dim, eps);
+        miniai_gemv_dispatch(gate->data, norm_x->data, layer[l].w_gate, 1, inter_dim, hidden_dim);
+        miniai_gemv_dispatch(up->data,   norm_x->data, layer[l].w_up,   1, inter_dim, hidden_dim);
+        miniai_swiglu_dispatch(swiglu->data, gate->data, up->data, inter_dim); // silu(gate) * up
+        miniai_gemv_dispatch(down->data, swiglu->data, layer[l].w_down, 1, hidden_dim, inter_dim);
+        miniai_vec_add_dispatch(x->data, x->data, down->data, hidden_dim); // Residual Add 2
+    }
+    miniai_rmsnorm_dispatch(x->data, x->data, model->norm->data, hidden_dim, eps);
+    miniai_gemv_dispatch(logits->data, x->data, model->lm_head, 1, vocab_size, hidden_dim);
+    return logits;
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, V-1]", func: "miniai_tokenizer_bpe_encode()", simd: "Scalar DJB2 hash lookup", mem: "Stack integer", desc: "Maps text piece to integer vocabulary ID via DJB2 BPE vocabulary table." },
+          { name: "Embedding", stage: "stage-input", dims: "[1, 576]", math: "x = W_embed[token]", func: "memcpy() from mmap weights", simd: "Memory bus bound", mem: "Scratch arena slice", desc: "Reads token embedding row directly from memory-mapped weights table." },
+          { name: "Transformer Block × 30", isLoop: true, stage: "stage-loop", dims: "[1, 576]", math: "Layer_l(x) = x + MLP(RMSNorm(x + Attn(RMSNorm(x))))", func: "miniai_llama_forward_step()", simd: "Fused QKV & Gate+Up SIMD", mem: "Scratch arena ring buffer", desc: "30 identical transformer blocks containing residual bypasses, GQA attention, and SwiGLU MLP." },
+          { name: "Final RMSNorm", stage: "stage-norm", dims: "[1, 576]", math: "final_x = RMSNorm(x, γ_final)", func: "miniai_rmsnorm_dispatch()", simd: "AVX2/NEON vectorized norm", mem: "Final normalized vector", desc: "Applies final scaling across all transformer layers before LM head." },
+          { name: "LM Head GEMV", stage: "stage-head", dims: "[1, 49152]", math: "logits = final_x * W_head", func: "miniai_gemv_dispatch()", simd: "Multi-threaded vocab GEMV", mem: "Logits array (49152 floats)", desc: "Generates next-token probability distribution across the entire vocabulary." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token integer", desc: "Samples next token with temperature, nucleus top-p, and repetition penalties." }
+        ],
+        microSchematic: {
+          stage1Title: "Pre-Attention Sub-Block with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: x bypassed around Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[1, 576]", math: "norm(x) = (x / RMS(x)) * γ", func: "miniai_rmsnorm_dispatch()", simd: "FMA rsqrt", mem: "Arena slice", desc: "Scale-only normalization before attention." },
+            { name: "Fused QKV GEMV", stage: "stage-attention", dims: "[1, 1152]", math: "[Q, K, V] = norm(x) * [W_q, W_k, W_v]", func: "miniai_gemv_q8_0_f32_neon()", simd: "4-row register unrolling", mem: "Amortizes barrier wait", desc: "Concurrent projection of Q, K, and V." },
+            { name: "RoPE Encoding", stage: "stage-attention", dims: "[1, 576]", math: "R_θ(m) * [x_2i, x_2i+1]", func: "miniai_rope_dispatch()", simd: "Complex pair rotation", mem: "In-place", desc: "Rotates query and key head slices by frequency angle." },
+            { name: "KV-Cache Store", stage: "stage-cache", dims: "[L, Pos, 192]", math: "KV[l][p] = [K_q8, V_q8]", func: "miniai_kv_cache_store()", simd: "Quantized store", mem: "Ring buffer", desc: "Stores past attention keys and values." },
+            { name: "GQA Attention", stage: "stage-attention", dims: "[1, 576]", math: "Softmax((Q * K^T)/sqrt(d)) * V", func: "miniai_gqa_attention_step()", simd: "Vectorized dot product", mem: "Attention arena", desc: "Multiple query heads share 1 KV head for bandwidth efficiency." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[1, 576]", math: "proj = attn_out * W_o", func: "miniai_gemv_dispatch()", simd: "Column split GEMV", mem: "Projection buffer", desc: "Projects heads back to model hidden dimension." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "SwiGLU Feed-Forward Sub-Block with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around SwiGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 576]", math: "norm(x') = (x' / RMS(x')) * γ_ffn", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP scale normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Gate GEMV", stage: "stage-mlp", dims: "[1, 1536]", math: "gate = norm * W_gate", func: "miniai_gemv_dispatch()", simd: "4-row unrolling", mem: "Intermediate", desc: "Gate projection." },
+            branchSilu: { name: "SiLU Activation", stage: "stage-mlp", dims: "[1, 1536]", math: "silu(gate) = gate * sigmoid(gate)", func: "miniai_swiglu_dispatch()", simd: "Vector exp approx", mem: "In-place", desc: "Smooth non-linearity." },
+            branchUp:   { name: "Up GEMV", stage: "stage-mlp", dims: "[1, 1536]", math: "up = norm * W_up", func: "miniai_gemv_dispatch()", simd: "Quantized GEMV", mem: "Intermediate", desc: "Up projection." },
+            mulJunction:{ type: "mul", label: "⊗", name: "Elementwise Multiply", math: "swiglu = silu(gate) ⊙ up", func: "miniai_vec_mul_dispatch()" },
+            downProj:   { name: "Down GEMV", stage: "stage-mlp", dims: "[1, 576]", math: "down = swiglu * W_down", func: "miniai_gemv_dispatch()", simd: "Quantized GEMV", mem: "Down buffer", desc: "Projects expanded features back to hidden dim." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "qwen3",
+        name: "Qwen3 / Qwen3.5 (Hybrid Gated DeltaNet)",
+        shortName: "Qwen3 / Qwen3.5",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "⚡",
+        badgeClass: "badge-llm",
+        models: "qwen3.5-0.8b, qwen3.5-2b, qwen3-series",
+        cFile: "src/models/model_qwen3.c",
+        isMultimodal: false,
+        overview: "Next-generation hybrid linear-attention causal transformer coupling Gated DeltaNet (causal depthwise 1D conv, delta rule continuous state update, and per-head RMSNorm gating in 75% of layers) with standard full attention (25% of layers with partial RoPE, GQA, and KV cache), RMSNorm, and SwiGLU MLPs.",
+        features: ["Partial RoPE (64/256)", "Gated DeltaNet + Full Attn", "SwiGLU", "RMSNorm", "Causal Conv1D (6144 ch)", "Zero-Centered Norm"],
+        defaults: { seq: 4096, dim: 2048, layers: 28, heads: 16, kvHeads: 4, interDim: 5504, vocab: 151936 },
+        codeSnippet: `// Forward step for Qwen3 / Qwen3.5 hybrid architecture (src/models/model_qwen3.c)
+bool miniai_qwen3_step(
+    miniai_model_t *model, int32_t token, int pos, float *out_logits
+) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+
+    // 1. Token Embedding lookup directly from mmap weights
+    miniai_embedding_lookup(x, &token, wte, wte_dt, 1, hidden_dim);
+
+    // 2. Transformer Decoder Layer Stack (Linear + Full Attention)
+    for (int l = 0; l < num_layers; ++l) {
+        // Pre-Attention RMSNorm
+        qwen3_rmsnorm(norm_x, x, layer[l].input_layernorm, 1, hidden_dim, eps);
+
+        // Hybrid dispatch: 75% Gated DeltaNet Linear Attention, 25% Full Self-Attention
+        if (layer[l].is_linear_attn) {
+            // Fused in-proj (QKV 6144, Z 2048, B 16, A 16) + Causal Conv1D
+            qwen3_linear_attn_step(model, l, norm_x, x_next, &scratch);
+        } else {
+            // Full Softmax Attention with partial RoPE & GQA KV-Cache
+            qwen3_self_attn_step(model, l, pos, rope_theta, norm_x, x_next, &scratch);
+        }
+        miniai_vec_add(x, x, x_next, hidden_dim); // Residual Add 1
+
+        // Post-Attention RMSNorm & SwiGLU MLP
+        qwen3_rmsnorm(norm_x, x, layer[l].post_attention_layernorm, 1, hidden_dim, eps);
+        miniai_gemm(gate, norm_x, layer[l].gate_proj, dt_gate, NULL, 1, inter_dim, hidden_dim, pool);
+        miniai_gemm(up,   norm_x, layer[l].up_proj,   dt_up,   NULL, 1, inter_dim, hidden_dim, pool);
+        miniai_swiglu(gate, up, inter_dim); // silu(gate) * up
+        miniai_gemm(down, gate, layer[l].down_proj, dt_down, NULL, 1, hidden_dim, inter_dim, pool);
+        miniai_vec_add(x, x, down, hidden_dim); // Residual Add 2
+    }
+
+    // 3. Final RMSNorm & LM Head vocabulary projection
+    qwen3_rmsnorm(norm_x, x, model->norm, 1, hidden_dim, eps);
+    miniai_gemm(out_logits, norm_x, model->lm_head, dt_head, NULL, 1, vocab_size, hidden_dim, pool);
+    return true;
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, V-1]", func: "miniai_tokenizer_bpe_encode()", simd: "Scalar DJB2 hash lookup", mem: "Stack integer", desc: "Maps text piece to integer vocabulary ID via BPE tokenizer table." },
+          { name: "Embedding", stage: "stage-input", dims: "[1, 2048]", math: "x = embed_tokens[token]", func: "miniai_embedding_lookup()", simd: "Memory bus bound", mem: "Scratch arena slice", desc: "Reads token embedding directly from memory-mapped weights (F32/Q8_0/Q4_0)." },
+          { name: "Hybrid Block × 28", isLoop: true, stage: "stage-loop", dims: "[1, 2048]", math: "Layer_l(x) = x + MLP(RMSNorm(x + HybridAttn(RMSNorm(x))))", func: "miniai_qwen3_step()", simd: "Linear DeltaNet + GQA SIMD", mem: "Recurrent state & KV cache", desc: "28 hybrid layers: 75% Gated DeltaNet linear attention with causal 1D conv, 25% full attention with GQA." },
+          { name: "Final RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "final_x = RMSNorm(x, γ_final)", func: "miniai_rmsnorm_dispatch()", simd: "AVX2/NEON vectorized norm", mem: "Final normalized vector", desc: "Applies scale-only RMSNorm across final hidden dimensions." },
+          { name: "LM Head GEMM", stage: "stage-head", dims: "[1, 151936]", math: "logits = final_x * W_head", func: "miniai_gemm()", simd: "Multi-threaded vocab GEMM", mem: "Logits array (151936 floats)", desc: "Projects final hidden states to vocabulary distribution." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token integer", desc: "Samples next token with temperature, top-p, top-k, and repetition penalties." }
+        ],
+        microSchematic: {
+          stage1Title: "Hybrid Attention Sub-Block (Gated DeltaNet & Full Attention)",
+          stage1Bypass: "Skip Connection Wire: x bypassed around Hybrid Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x) = (x / RMS(x)) * γ", func: "miniai_rmsnorm_dispatch()", simd: "FMA rsqrt", mem: "Arena slice", desc: "Scale-only normalization before attention." },
+            { name: "In-Proj (QKV/Z/B/A)", stage: "stage-attention", dims: "[1, 8224]", math: "[QKV:6144, Z:2048, B:16, A:16] = norm * W", func: "miniai_gemm()", simd: "4-row register unrolling", mem: "Scratch scratch_t", desc: "Projects to mixed QKV, gate Z, learning rate B, and decay rate A." },
+            { name: "Causal Conv1D", stage: "stage-attention", dims: "[1, 6144]", math: "conv = SiLU(∑_{k=0}^3 w_k * s_{t-k})", func: "causal_conv1d_silu()", simd: "State buffer shift", mem: "Ring buffer conv_state", desc: "Causal depthwise 1D convolution over 6144 channels with kernel size 4." },
+            { name: "Delta State Update", stage: "stage-cache", dims: "[16, 128, 128]", math: "S_t = α_t S_{t-1} + β_t (v_t k_t^T)", func: "qwen3_head_worker_fn()", simd: "Parallel head worker threads", mem: "Recurrent linear_state", desc: "Updates continuous associative memory matrix via delta learning rule." },
+            { name: "Gated Head RMSNorm", stage: "stage-attention", dims: "[1, 2048]", math: "y_t = (S_t q_t) * RMSNorm * SiLU(z_t)", func: "head_gated_rmsnorm()", simd: "Vectorized gating", mem: "Delta out buffer", desc: "Applies per-head RMSNorm scaled by SiLU activation of gate projection Z." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[1, 2048]", math: "x_{next} = delta_{out} * W_o", func: "miniai_gemm()", simd: "Multi-threaded GEMM", mem: "x_next buffer", desc: "Projects 2048 delta features back to model hidden dimension." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + x_{next}", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "SwiGLU Feed-Forward Sub-Block with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around SwiGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x') = (x' / RMS(x')) * γ_ffn", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP scale normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Gate GEMM", stage: "stage-mlp", dims: "[1, 5504]", math: "gate = norm * W_gate", func: "miniai_gemm()", simd: "4-row unrolling", mem: "Intermediate gate", desc: "Gate projection." },
+            branchSilu: { name: "SiLU Activation", stage: "stage-mlp", dims: "[1, 5504]", math: "silu(gate) = gate * sigmoid(gate)", func: "miniai_swiglu_dispatch()", simd: "Vector exp approx", mem: "In-place", desc: "Smooth non-linearity." },
+            branchUp:   { name: "Up GEMM", stage: "stage-mlp", dims: "[1, 5504]", math: "up = norm * W_up", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Intermediate up", desc: "Up projection." },
+            mulJunction:{ type: "mul", label: "⊗", name: "Elementwise Multiply", math: "swiglu = silu(gate) ⊙ up", func: "miniai_vec_mul_dispatch()" },
+            downProj:   { name: "Down GEMM", stage: "stage-mlp", dims: "[1, 2048]", math: "down = swiglu * W_down", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Down buffer", desc: "Projects expanded features back to hidden dim." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "gpt2",
+        name: "GPT-2 (Causal Decoder)",
+        shortName: "GPT-2",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "📜",
+        badgeClass: "badge-llm",
+        models: "gpt2, gpt2-medium",
+        cFile: "src/models/model_gpt.c",
+        isMultimodal: false,
+        overview: "The foundational causal decoder architecture: learned positional embeddings, standard LayerNorm, Multi-Head Attention (MHA), and GELU feed-forward networks.",
+        features: ["Learned Pos Embed", "MHA (Causal)", "GELU", "LayerNorm", "BPE"],
+        defaults: { seq: 1024, dim: 768, layers: 12, heads: 12, kvHeads: 12, interDim: 3072, vocab: 50257 },
+        codeSnippet: `// GPT-2 Forward Pass (src/models/model_gpt.c)
+miniai_tensor_t *miniai_gpt2_forward_step(miniai_model_t *model, int32_t token, int32_t pos, miniai_kv_cache_t *kv) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+    miniai_tensor_t *x = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){1, hidden_dim}, 2);
+    miniai_vec_add_dispatch(x->data, (float*)model->wte->data + token * hidden_dim, (float*)model->wpe->data + pos * hidden_dim, hidden_dim);
+    for (int l = 0; l < num_layers; ++l) {
+        miniai_layernorm_dispatch(norm_x->data, x->data, layer[l].ln_1_g->data, layer[l].ln_1_b->data, hidden_dim, eps);
+        miniai_gemv_dispatch(qkv->data, norm_x->data, layer[l].c_attn_w, 1, 3 * hidden_dim, hidden_dim);
+        miniai_mha_attention_step(attn_out->data, qkv->data, kv, l, pos, num_heads, head_dim);
+        miniai_gemv_dispatch(proj->data, attn_out->data, layer[l].c_proj_w, 1, hidden_dim, hidden_dim);
+        miniai_vec_add_dispatch(x->data, x->data, proj->data, hidden_dim); // Residual 1
+        miniai_layernorm_dispatch(norm_x->data, x->data, layer[l].ln_2_g->data, layer[l].ln_2_b->data, hidden_dim, eps);
+        miniai_gemv_dispatch(fc->data, norm_x->data, layer[l].c_fc_w, 1, 4 * hidden_dim, hidden_dim);
+        miniai_gelu_dispatch(fc->data, fc->data, 4 * hidden_dim);
+        miniai_gemv_dispatch(proj->data, fc->data, layer[l].c_proj_w, 1, hidden_dim, 4 * hidden_dim);
+        miniai_vec_add_dispatch(x->data, x->data, proj->data, hidden_dim); // Residual 2
+    }
+    miniai_layernorm_dispatch(x->data, x->data, model->ln_f_g->data, model->ln_f_b->data, hidden_dim, eps);
+    miniai_gemv_dispatch(logits->data, x->data, model->wte, 1, vocab_size, hidden_dim);
+    return logits;
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, 50256]", func: "miniai_tokenizer_bpe_encode()", simd: "BPE lookup", mem: "Integer", desc: "Byte-Pair Encoding token ID." },
+          { name: "Embed + WPE", stage: "stage-input", dims: "[1, 768]", math: "x = W_te[token] + W_pe[pos]", func: "miniai_vec_add_dispatch()", simd: "Vector add", mem: "Scratch arena slice", desc: "Adds token embedding and learned absolute positional embedding." },
+          { name: "Transformer Block × 12", isLoop: true, stage: "stage-loop", dims: "[1, 768]", math: "Layer_l(x) = x + MLP(LN(x + MHA(LN(x))))", func: "miniai_gpt2_forward_step()", simd: "Tile GEMM + GELU", mem: "Arena slice", desc: "12 causal decoder blocks with MHA and GELU MLP." },
+          { name: "Final LayerNorm", stage: "stage-norm", dims: "[1, 768]", math: "LN_f(x) = ((x - μ) / σ) * γ + β", func: "miniai_layernorm_dispatch()", simd: "SIMD LayerNorm", mem: "768 floats", desc: "Final LayerNorm across hidden representation." },
+          { name: "LM Head GEMV", stage: "stage-head", dims: "[1, 50257]", math: "logits = LN(x) * W_head", func: "miniai_gemv_dispatch()", simd: "Vocab GEMV", mem: "Logits array", desc: "Projects hidden vector to vocabulary logits." }
+        ],
+        microSchematic: {
+          stage1Title: "Pre-Attention Sub-Block with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: x bypassed around MHA",
+          stage1Trunk: [
+            { name: "LayerNorm 1", stage: "stage-norm", dims: "[1, 768]", math: "LN(x) = ((x - μ) / σ) * γ + β", func: "miniai_layernorm_dispatch()", simd: "Mean & variance norm", mem: "768 floats", desc: "Full LayerNorm with mean centering." },
+            { name: "QKV Projection", stage: "stage-attention", dims: "[1, 2304]", math: "QKV = LN(x) * W_c_attn", func: "miniai_gemv_dispatch()", simd: "Fused QKV GEMV", mem: "Arena slice", desc: "Linear projection into fused Q, K, and V." },
+            { name: "MHA Causal Attn", stage: "stage-attention", dims: "[1, 768]", math: "Softmax((Q * K^T)/sqrt(64)) * V", func: "miniai_mha_attention_step()", simd: "SIMD dot & softmax", mem: "Attention scores", desc: "Multi-Head Attention over KV history." },
+            { name: "Attn Projection", stage: "stage-attention", dims: "[1, 768]", math: "proj = attn * W_proj", func: "miniai_gemv_dispatch()", simd: "Column split GEMV", mem: "Projection buffer", desc: "Projects heads back to hidden dimension." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "GELU Feed-Forward Sub-Block with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around GELU MLP",
+          stage2Trunk: [
+            { name: "LayerNorm 2", stage: "stage-norm", dims: "[1, 768]", math: "LN(x')", func: "miniai_layernorm_dispatch()", simd: "Vectorized norm", mem: "768 floats", desc: "Pre-MLP LayerNorm." },
+            { name: "MLP Expansion", stage: "stage-mlp", dims: "[1, 3072]", math: "fc = LN(x') * W_fc", func: "miniai_gemv_dispatch()", simd: "Quantized GEMV", mem: "3072 floats", desc: "Expands features by 4x." },
+            { name: "GELU Activation", stage: "stage-mlp", dims: "[1, 3072]", math: "0.5 * x * (1 + tanh(sqrt(2/π)*(x+0.0447x^3)))", func: "miniai_gelu_dispatch()", simd: "Polynomial approx", mem: "In-place", desc: "Gaussian Error Linear Unit." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[1, 768]", math: "down = fc * W_proj", func: "miniai_gemv_dispatch()", simd: "Quantized GEMV", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "modernbert",
+        name: "ModernBERT (Bidirectional RoPE)",
+        shortName: "ModernBERT",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "🔬",
+        badgeClass: "badge-llm",
+        models: "modernbert-embed-base",
+        cFile: "src/models/model_modernbert.c",
+        isMultimodal: false,
+        overview: "Next-generation bidirectional encoder featuring bidirectional Rotary Positional Embeddings (RoPE), GeGLU gated MLP activations, unpadded sequence batching, and CLS/mean pooling.",
+        features: ["Bidirectional RoPE", "Bidirectional Self-Attn", "GeGLU", "RMSNorm", "Unpadding & Packing"],
+        defaults: { seq: 8192, dim: 768, layers: 22, heads: 12, kvHeads: 12, interDim: 1152, vocab: 50368 },
+        codeSnippet: `// ModernBERT Bidirectional Encoder (src/models/model_modernbert.c)
+miniai_tensor_t *miniai_modernbert_forward(miniai_model_t *model, const int32_t *tokens, int32_t seq_len) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+    miniai_tensor_t *h = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){seq_len, hidden_dim}, 2);
+    for (int t = 0; t < seq_len; ++t) {
+        memcpy((float*)h->data + t * hidden_dim, (float*)model->embeddings->data + tokens[t] * hidden_dim, hidden_dim * sizeof(float));
+    }
+    for (int l = 0; l < num_layers; ++l) {
+        miniai_rmsnorm_dispatch(norm_h->data, h->data, layer[l].attn_norm->data, seq_len * hidden_dim, eps);
+        miniai_gemm_dispatch(qkv->data, norm_h->data, layer[l].wqkv, seq_len, 3 * hidden_dim, hidden_dim);
+        miniai_rope_bidirectional_dispatch(q->data, k->data, seq_len, num_heads, head_dim);
+        miniai_bidirectional_attention(attn_out->data, q->data, k->data, v->data, seq_len, num_heads, head_dim);
+        miniai_gemm_dispatch(proj->data, attn_out->data, layer[l].wo, seq_len, hidden_dim, hidden_dim);
+        miniai_vec_add_dispatch(h->data, h->data, proj->data, seq_len * hidden_dim); // Residual 1
+        miniai_rmsnorm_dispatch(norm_h->data, h->data, layer[l].ffn_norm->data, seq_len * hidden_dim, eps);
+        miniai_gemm_dispatch(gate_up->data, norm_h->data, layer[l].w_gate_up, seq_len, 2 * inter_dim, hidden_dim);
+        miniai_geglu_dispatch(geglu->data, gate_up->data, seq_len * inter_dim); // (gate * gelu(gate)) * up
+        miniai_gemm_dispatch(down->data, geglu->data, layer[l].w_down, seq_len, hidden_dim, inter_dim);
+        miniai_vec_add_dispatch(h->data, h->data, down->data, seq_len * hidden_dim); // Residual 2
+    }
+    return miniai_mean_pool(h, seq_len, hidden_dim);
+}`,
+        macroPipeline: [
+          { name: "Tokens Input", stage: "stage-input", dims: "[S]", math: "tokens[0..S-1]", func: "miniai_tokenizer_bpe_encode()", simd: "BPE encode", mem: "Input array", desc: "Long sequence input tokens up to 8192 context." },
+          { name: "Token Embedding", stage: "stage-input", dims: "[S, 768]", math: "h = W_embed[tokens]", func: "memcpy() rows", simd: "Memory bound", mem: "Sequence buffer", desc: "Pure token embedding with zero positional lookup (RoPE replaces pos table)." },
+          { name: "ModernBERT Block × 22", isLoop: true, stage: "stage-loop", dims: "[S, 768]", math: "Layer_l(h) = h + GeGLU(RMSNorm(h + BidiAttn(RMSNorm(h))))", func: "miniai_modernbert_forward()", simd: "Flash-style unpadded attention", mem: "Scratch buffer", desc: "22 bidirectional layers with RoPE and GeGLU." },
+          { name: "Mean / CLS Pool", stage: "stage-output", dims: "[768]", math: "e = L2_Norm(mean(h, dim=0))", func: "miniai_mean_pool()", simd: "Vector reduction + norm", mem: "L2 normalized embedding", desc: "Extracts fixed-dimensional semantic sentence representation." }
+        ],
+        microSchematic: {
+          stage1Title: "Bidirectional Attention with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: h bypassed around Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[S, 768]", math: "RMSNorm(h, γ)", func: "miniai_rmsnorm_dispatch()", simd: "FMA SIMD norm", mem: "Normalized buffer", desc: "Layer pre-normalization." },
+            { name: "Fused QKV GEMM", stage: "stage-attention", dims: "[S, 2304]", math: "QKV = norm_h * W_qkv", func: "miniai_gemm_dispatch()", simd: "Tile GEMM parallel", mem: "Full sequence projection", desc: "Fused linear projection across entire sequence." },
+            { name: "Bidi-RoPE", stage: "stage-attention", dims: "[S, 768]", math: "RoPE(Q, pos) & RoPE(K, pos)", func: "miniai_rope_dispatch()", simd: "Full sequence rotation", mem: "In-place", desc: "Bidirectional Rotary Embedding allowing attention forward and backward." },
+            { name: "Full Attention", stage: "stage-attention", dims: "[S, 768]", math: "Softmax((Q * K^T)/sqrt(d)) * V", func: "miniai_bidirectional_attention()", simd: "Unpadded flash attention", mem: "Attn activations", desc: "Bidirectional unpadded self-attention across tokens." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[S, 768]", math: "proj = attn * W_o", func: "miniai_gemm_dispatch()", simd: "GEMM projection", mem: "In-place", desc: "Projects attention outputs back to hidden dim." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "h' = h + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "GeGLU Gated Feed-Forward with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: h' bypassed around GeGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[S, 768]", math: "RMSNorm(h', γ_ffn)", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP scale normalization." },
+            { name: "GeGLU Expansion", stage: "stage-mlp", dims: "[S, 1152]", math: "(gate * GELU(gate)) ⊙ up", func: "miniai_geglu_dispatch()", simd: "Fused GeGLU kernel", mem: "Gated activations", desc: "GeGLU gated feed-forward layer." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[S, 768]", math: "down = geglu * W_down", func: "miniai_gemm_dispatch()", simd: "GEMM down-proj", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "h'' = h' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "bert",
+        name: "BERT / DistilBERT / MiniLM",
+        shortName: "BERT / MiniLM",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "📐",
+        badgeClass: "badge-llm",
+        models: "all-MiniLM-L6-v2, distilbert-squad",
+        cFile: "src/models/model_bert.c",
+        isMultimodal: false,
+        overview: "Classic bidirectional transformer encoder utilizing WordPiece tokenization, absolute learned positional embeddings, pre-LayerNorm/post-LayerNorm blocks, and pooler/QA heads.",
+        features: ["Learned Absolute PE", "Bidirectional MHA", "GELU", "LayerNorm", "WordPiece"],
+        defaults: { seq: 512, dim: 384, layers: 6, heads: 12, kvHeads: 12, interDim: 1536, vocab: 30522 },
+        codeSnippet: `// BERT Forward Pass (src/models/model_bert.c)
+miniai_tensor_t *miniai_bert_forward(miniai_model_t *model, const int32_t *tokens, int32_t seq_len) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+    miniai_tensor_t *h = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){seq_len, hidden_dim}, 2);
+    for (int t = 0; t < seq_len; ++t) {
+        miniai_vec_add3(h->data + t*hidden_dim, word_emb[tokens[t]], pos_emb[t], type_emb[0], hidden_dim);
+    }
+    miniai_layernorm_dispatch(h->data, h->data, model->emb_ln_g->data, model->emb_ln_b->data, seq_len * hidden_dim, eps);
+    for (int l = 0; l < num_layers; ++l) {
+        miniai_gemm_dispatch(qkv->data, h->data, layer[l].qkv_w, seq_len, 3 * hidden_dim, hidden_dim);
+        miniai_bidirectional_attention(attn->data, qkv->data, seq_len, num_heads, head_dim);
+        miniai_gemm_dispatch(proj->data, attn->data, layer[l].proj_w, seq_len, hidden_dim, hidden_dim);
+        miniai_vec_add_dispatch(h->data, h->data, proj->data, seq_len * hidden_dim);
+        miniai_layernorm_dispatch(h->data, h->data, layer[l].ln1_g->data, layer[l].ln1_b->data, seq_len * hidden_dim, eps);
+        miniai_gemm_dispatch(inter->data, h->data, layer[l].inter_w, seq_len, inter_dim, hidden_dim);
+        miniai_gelu_dispatch(inter->data, inter->data, seq_len * inter_dim);
+        miniai_gemm_dispatch(out->data, inter->data, layer[l].out_w, seq_len, hidden_dim, inter_dim);
+        miniai_vec_add_dispatch(h->data, h->data, out->data, seq_len * hidden_dim);
+        miniai_layernorm_dispatch(h->data, h->data, layer[l].ln2_g->data, layer[l].ln2_b->data, seq_len * hidden_dim, eps);
+    }
+    return h;
+}`,
+        macroPipeline: [
+          { name: "WordPiece Tokens", stage: "stage-input", dims: "[S]", math: "[CLS], t_1, ... [SEP]", func: "miniai_tokenizer_wordpiece_encode()", simd: "DJB2 Hash Table", mem: "Input tokens", desc: "WordPiece tokenization." },
+          { name: "Sum Embeddings", stage: "stage-input", dims: "[S, 384]", math: "h = W_word + W_pos + W_type", func: "miniai_vec_add3()", simd: "Vector 3-way add", mem: "Arena slice", desc: "Token + position + type embeddings." },
+          { name: "BERT Encoder Block × 6", isLoop: true, stage: "stage-loop", dims: "[S, 384]", math: "Layer_l(h) = LN(h + MLP(LN(h + Attn(h))))", func: "miniai_bert_forward()", simd: "GEMM + GELU", mem: "Arena buffer", desc: "6 bidirectional encoder blocks." },
+          { name: "Pool / QA Head", stage: "stage-output", dims: "[384] or [S, 2]", math: "pool(h) or QA_logits(h)", func: "miniai_bert_pool()", simd: "Dense GEMV", mem: "Output logits", desc: "Dense embedding pooling or QA span extraction." }
+        ],
+        microSchematic: {
+          stage1Title: "Bidirectional Self-Attention with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: h bypassed around Attention",
+          stage1Trunk: [
+            { name: "QKV Projection", stage: "stage-attention", dims: "[S, 1152]", math: "QKV = h * W_qkv", func: "miniai_gemm_dispatch()", simd: "Tile GEMM", mem: "QKV buffer", desc: "Linear projections into Q, K, and V." },
+            { name: "Bidi Self-Attn", stage: "stage-attention", dims: "[S, 384]", math: "Softmax((Q * K^T)/sqrt(32)) * V", func: "miniai_bidirectional_attention()", simd: "Full matrix dot", mem: "Attention scores", desc: "Unmasked bidirectional attention." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[S, 384]", math: "proj = attn * W_o", func: "miniai_gemm_dispatch()", simd: "GEMM projection", mem: "Projection buffer", desc: "Projects heads back to hidden dim." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add + LN", math: "h' = LN(h + proj)", func: "miniai_layernorm_dispatch()" },
+          stage2Title: "GELU MLP Feed-Forward with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: h' bypassed around MLP",
+          stage2Trunk: [
+            { name: "GELU MLP", stage: "stage-mlp", dims: "[S, 1536]", math: "GELU(h' * W_inter)", func: "miniai_gelu_dispatch()", simd: "GELU activation", mem: "Intermediate features", desc: "Feed-forward expansion by 4x." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[S, 384]", math: "out = inter * W_out", func: "miniai_gemm_dispatch()", simd: "GEMM down-proj", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add + LN", math: "h'' = LN(h' + out)", func: "miniai_layernorm_dispatch()" }
+        }
+      },
+      {
+        id: "whisper",
+        name: "Whisper (Speech-to-Text)",
+        shortName: "Whisper",
+        category: "audio",
+        categoryLabel: "Audio & Speech",
+        icon: "🎙️",
+        badgeClass: "badge-audio",
+        models: "whisper-tiny, whisper-base",
+        cFile: "src/models/model_whisper.c",
+        isMultimodal: true,
+        overview: "Multitask speech transcription encoder-decoder. Features native Radix-2 Cooley-Tukey FFT, 80-channel log-mel spectrogram extraction, 1D convolution stride-2 downsampling, audio encoder, and cross-attention autoregressive text decoder.",
+        features: ["Mel Spectrogram FFT", "1D Conv Stride-2", "Audio Encoder", "Cross-Attention", "Text Decoder"],
+        defaults: { seq: 448, dim: 384, layers: 4, heads: 6, kvHeads: 6, interDim: 1536, vocab: 51865 },
+        codeSnippet: `// Whisper Audio Encoder & Cross-Attention Decoder (src/models/model_whisper.c)
+void miniai_whisper_transcribe(miniai_model_t *model, const float *audio_pcm, int32_t num_samples) {
+    miniai_arena_t *arena = model->scratch_arena;
+    // Track 1: Audio Processing & Transformer Encoder
+    miniai_audio_log_mel_spectrogram(mel_spec, audio_pcm, num_samples, 16000, 80);
+    miniai_conv1d_stride2(conv1, mel_spec, model->conv1_w, model->conv1_b);
+    miniai_conv1d_stride2(conv2, conv1, model->conv2_w, model->conv2_b);
+    for (int l = 0; l < num_encoder_layers; ++l) {
+        miniai_encoder_layer_forward(enc_h, enc_h, &model->encoder[l]);
+    }
+    // Track 2: Autoregressive Text Decoder with Cross-Attention over Audio
+    int32_t token = WHISPER_SOT_TOKEN;
+    for (int step = 0; step < max_tokens; ++step) {
+        miniai_decoder_layer_forward(dec_h, token, enc_h, &model->decoder, kv_cache);
+        token = miniai_sample_token(dec_h);
+        if (token == WHISPER_EOT_TOKEN) break;
+    }
+}`,
+        streams: [
+          {
+            id: "audio_stream",
+            title: "🎙️ Audio Encoder Stream (Acoustic Processing)",
+            badge: "Encoder Track",
+            badgeClass: "lane-audio",
+            nodes: [
+              { name: "Audio PCM Input", stage: "stage-input", dims: "[N]", math: "16 kHz Mono PCM", func: "miniai_wav_read()", simd: "Raw parsing", mem: "Audio buffer", desc: "Decodes RIFF WAV container to normalized float32 samples." },
+              { name: "Mel Spectrogram", stage: "stage-input", dims: "[80, 3000]", math: "log(Mel_Filterbank(FFT(x)))", func: "miniai_audio_log_mel_spectrogram()", simd: "Radix-2 Cooley-Tukey FFT", mem: "80-bin mel buffer", desc: "Computes 80-channel log-mel filterbank energies in pure C." },
+              { name: "Conv1D Stride-2 (1)", stage: "stage-input", dims: "[384, 1500]", math: "Conv1D(stride=2, k=3) + GELU", func: "miniai_conv1d_stride2()", simd: "Vectorized 1D conv", mem: "1500 frames", desc: "First 2x temporal subsampling layer." },
+              { name: "Conv1D Stride-2 (2)", stage: "stage-input", dims: "[384, 750]", math: "Conv1D(stride=2, k=3) + GELU", func: "miniai_conv1d_stride2()", simd: "Vectorized 1D conv", mem: "750 frames (50 Hz)", desc: "Second 2x temporal subsampling layer." },
+              { name: "Sinusoidal Pos", stage: "stage-input", dims: "[750, 384]", math: "enc_in = conv2 + PE_sin", func: "miniai_vec_add_dispatch()", simd: "Vector add", mem: "In-place", desc: "Injects sinusoidal positional encodings into acoustic frames." },
+              { name: "Audio Encoder × 4", stage: "stage-attention", dims: "[750, 384]", math: "EncoderStack(SelfAttn, MLP) × 4", func: "miniai_encoder_layer_forward()", simd: "Multi-threaded GEMM", mem: "Acoustic representation", desc: "4 bidirectional encoder layers producing contextual audio representation." }
+            ]
+          },
+          {
+            id: "text_stream",
+            title: "💬 Text Causal Decoder Stream (Language Generation)",
+            badge: "Decoder Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "Text Input", stage: "stage-input", dims: "[1]", math: "Previous Token ID", func: "BPE Token Lookup", simd: "Scalar lookup", mem: "Integer token", desc: "Autoregressively feeds previously predicted token." },
+              { name: "Text Embedding", stage: "stage-input", dims: "[1, 384]", math: "W_embed[token] + W_pos[pos]", func: "miniai_vec_add_dispatch()", simd: "Vector add", mem: "Decoder input", desc: "Combines token identity and learned positional embedding." },
+              { name: "Causal Self-Attn", stage: "stage-attention", dims: "[1, 384]", math: "MaskedSelfAttn(dec_h, KV_text)", func: "miniai_gqa_attention_step()", simd: "Causal attention", mem: "Text KV cache", desc: "Causal attention over previously generated transcript tokens." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "⚡ Cross-Attention Convergence Hub",
+          desc: "Queries from the Text Decoder attend directly to the Audio Encoder's Acoustic Keys & Values.",
+          nodes: [
+            { name: "Cross-Attention", stage: "stage-attention", dims: "[1, 384]", math: "CrossAttn(Q=dec, K=audio, V=audio)", func: "miniai_cross_attention_step()", simd: "Dot product across 750 frames", mem: "Acoustic context", desc: "Connects linguistic hypothesis directly to acoustic speech signals." },
+            { name: "Decoder MLP", stage: "stage-mlp", dims: "[1, 384]", math: "dec_h + GELU_MLP(dec_h)", func: "miniai_gelu_dispatch()", simd: "Quantized GEMV", mem: "Scratch slice", desc: "Refines text token features." },
+            { name: "Vocab Logits Projection", stage: "stage-head", dims: "[1, 51865]", math: "logits = LN(dec_h) * W_vocab", func: "miniai_gemv_dispatch()", simd: "Multi-threaded vocab GEMV", mem: "51865 logits", desc: "Outputs next transcription token / timestamp token." }
+          ]
+        }
+      },
+      {
+        id: "vit",
+        name: "Vision Transformer (ViT)",
+        shortName: "ViT (Classification)",
+        category: "vision",
+        categoryLabel: "Vision & Multimodal",
+        icon: "🖼️",
+        badgeClass: "badge-vision",
+        models: "vit-tiny-patch16-224",
+        cFile: "src/models/model_vit.c",
+        isMultimodal: false,
+        overview: "Vision Transformer for 1000-class ImageNet classification. Unrolls images into 16x16 patches, prepends a learned [CLS] token, adds 2D positional embeddings, and passes through a 12-layer encoder stack.",
+        features: ["Patch16 Embedding", "[CLS] Token", "2D Pos Embed", "Pre-LN Encoder", "1000-class Head"],
+        defaults: { seq: 197, dim: 192, layers: 12, heads: 3, kvHeads: 3, interDim: 768, vocab: 1000 },
+        codeSnippet: `// ViT Forward Pass (src/models/model_vit.c)
+miniai_tensor_t *miniai_vit_classify(miniai_model_t *model, const float *img_pixels) {
+    miniai_arena_t *arena = model->scratch_arena;
+    miniai_arena_reset(arena);
+    miniai_tensor_t *h = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){197, hidden_dim}, 2);
+    miniai_vit_patch_embed(h->data + hidden_dim, img_pixels, model->patch_w, model->patch_b);
+    memcpy(h->data, model->cls_token->data, hidden_dim * sizeof(float));
+    miniai_vec_add_dispatch(h->data, h->data, model->pos_embed->data, 197 * hidden_dim);
+    for (int l = 0; l < num_layers; ++l) {
+        miniai_encoder_layer_forward(h->data, h->data, &model->layers[l]);
+    }
+    miniai_layernorm_dispatch(cls_out, h->data, model->norm_g->data, model->norm_b->data, hidden_dim, eps);
+    miniai_gemv_dispatch(logits->data, cls_out, model->head_w, 1, 1000, hidden_dim);
+    return logits;
+}`,
+        macroPipeline: [
+          { name: "Image Input", stage: "stage-vision", dims: "[3, 224, 224]", math: "RGB Pixels ∈ [0, 1]", func: "stbi_load_from_memory()", simd: "RGB normalization", mem: "Pixel buffer", desc: "Normalized RGB image." },
+          { name: "Patch16 + [CLS]", stage: "stage-vision", dims: "[197, 192]", math: "[[CLS]; Patch16(img)] + PE_2D", func: "miniai_vit_patch_embed()", simd: "Vectorized patch dot", mem: "197 tokens", desc: "Linearly projects 196 patches + prepends [CLS] token." },
+          { name: "ViT Encoder Stack × 12", isLoop: true, stage: "stage-loop", dims: "[197, 192]", math: "Layer_l(h) = h + MLP(LN(h + Attn(LN(h))))", func: "miniai_encoder_layer_forward()", simd: "Multi-threaded GEMM", mem: "Encoder activations", desc: "12 Pre-LayerNorm vision encoder blocks." },
+          { name: "1000-Class Head", stage: "stage-output", dims: "[1, 1000]", math: "Softmax(LN(cls) * W_head)", func: "miniai_gemv_dispatch()", simd: "Quantized GEMV", mem: "1000 class logits", desc: "Predicts probabilities across 1000 ImageNet categories." }
+        ],
+        microSchematic: {
+          stage1Title: "Spatial Self-Attention with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: h bypassed around Self-Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn LayerNorm", stage: "stage-norm", dims: "[197, 192]", math: "LN(h)", func: "miniai_layernorm_dispatch()", simd: "SIMD LayerNorm", mem: "Normalized buffer", desc: "Normalizes patch tokens." },
+            { name: "QKV Projection", stage: "stage-attention", dims: "[197, 576]", math: "QKV = LN(h) * W_qkv", func: "miniai_gemm_dispatch()", simd: "Tile GEMM", mem: "QKV slice", desc: "Linear projection into visual Q, K, and V." },
+            { name: "Spatial Self-Attn", stage: "stage-attention", dims: "[197, 192]", math: "Softmax((Q * K^T)/sqrt(64)) * V", func: "miniai_bidirectional_attention()", simd: "Full dot product", mem: "Attn matrix", desc: "Global attention across all 196 image patches and [CLS]." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[197, 192]", math: "proj = attn * W_o", func: "miniai_gemm_dispatch()", simd: "GEMM projection", mem: "In-place", desc: "Projects attention outputs back to hidden dim." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "h' = h + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "GELU MLP Feed-Forward with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: h' bypassed around MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN LayerNorm", stage: "stage-norm", dims: "[197, 192]", math: "LN(h')", func: "miniai_layernorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP LayerNorm." },
+            { name: "MLP Expansion", stage: "stage-mlp", dims: "[197, 768]", math: "GELU(LN(h') * W_fc)", func: "miniai_gelu_dispatch()", simd: "Quantized GEMV", mem: "768 floats", desc: "Expands features by 4x." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[197, 192]", math: "down = fc * W_proj", func: "miniai_gemm_dispatch()", simd: "GEMM down-proj", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "h'' = h' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "yolos",
+        name: "YOLOS (Object Detection)",
+        shortName: "YOLOS",
+        category: "vision",
+        categoryLabel: "Vision & Multimodal",
+        icon: "🎯",
+        badgeClass: "badge-vision",
+        models: "yolos-tiny",
+        cFile: "src/models/model_yolos.c",
+        isMultimodal: false,
+        overview: "Vision Transformer object detector. Injects 100 learned object detection query tokens directly alongside image patch tokens, passing them jointly through a ViT backbone followed by dual Bounding Box MLP and Class Softmax heads.",
+        features: ["100 Object Queries", "Hungarian Matching", "ViT Backbone", "Box Regression MLP", "COCO Classes"],
+        defaults: { seq: 296, dim: 192, layers: 12, heads: 3, kvHeads: 3, interDim: 768, vocab: 91 },
+        codeSnippet: `// YOLOS Object Detection Forward Pass (src/models/model_yolos.c)
+miniai_detection_result_t miniai_yolos_detect(miniai_model_t *model, const float *img_pixels) {
+    miniai_arena_t *arena = model->scratch_arena;
+    // 196 image patches + 100 learned object queries = 296 tokens
+    miniai_tensor_t *h = miniai_arena_alloc_tensor(arena, MINIAI_DTYPE_F32, (int64_t[]){296, hidden_dim}, 2);
+    miniai_vit_patch_embed(h->data, img_pixels, model->patch_w, model->patch_b);
+    memcpy(h->data + 196 * hidden_dim, model->query_tokens->data, 100 * hidden_dim * sizeof(float));
+    for (int l = 0; l < num_layers; ++l) {
+        miniai_encoder_layer_forward(h->data, h->data, &model->layers[l]);
+    }
+    float *query_outs = (float*)h->data + 196 * hidden_dim;
+    for (int q = 0; q < 100; ++q) {
+        miniai_bbox_mlp(boxes[q], query_outs + q * hidden_dim, model->bbox_mlp_w);
+        miniai_gemv_dispatch(logits[q], query_outs + q * hidden_dim, model->class_head_w, 1, 91, hidden_dim);
+    }
+    return miniai_filter_boxes(boxes, logits, threshold=0.5);
+}`,
+        macroPipeline: [
+          { name: "Image Patches", stage: "stage-vision", dims: "[196, 192]", math: "Patch16(RGB)", func: "miniai_vit_patch_embed()", simd: "Patch projection", mem: "Patch activations", desc: "196 image tokens." },
+          { name: "100 Object Queries", stage: "stage-input", dims: "[100, 192]", math: "Learnable Query Vectors", func: "memcpy()", simd: "Memory slice", mem: "Query buffer", desc: "100 learned query vectors." },
+          { name: "ViT Backbone × 12", isLoop: true, stage: "stage-loop", dims: "[296, 192]", math: "JointTransformerStack([patches; queries]) × 12", func: "miniai_encoder_layer_forward()", simd: "Multi-threaded GEMM", mem: "Joint sequence", desc: "Queries interact with patches through global attention." },
+          { name: "Box Regression MLP", stage: "stage-head", dims: "[100, 4]", math: "Sigmoid(MLP(queries))", func: "miniai_bbox_mlp()", simd: "3-layer MLP GEMV", mem: "Normalized boxes", desc: "Predicts [cx, cy, w, h] bounding box coordinates." },
+          { name: "COCO Class Softmax", stage: "stage-output", dims: "[100, 91]", math: "Softmax(queries * W_cls)", func: "miniai_gemv_dispatch()", simd: "Class GEMV", mem: "Confidence scores", desc: "Scores queries against 91 COCO object classes." }
+        ],
+        microSchematic: {
+          stage1Title: "Patch & Query Joint Attention with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: h bypassed around Joint Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn LayerNorm", stage: "stage-norm", dims: "[296, 192]", math: "LN(h)", func: "miniai_layernorm_dispatch()", simd: "SIMD LayerNorm", mem: "Normalized buffer", desc: "Normalizes 196 patch + 100 query tokens." },
+            { name: "QKV Projection", stage: "stage-attention", dims: "[296, 576]", math: "QKV = LN(h) * W_qkv", func: "miniai_gemm_dispatch()", simd: "Joint QKV GEMM", mem: "QKV slice", desc: "Projects joint sequence to Q, K, and V." },
+            { name: "Joint Self-Attn", stage: "stage-attention", dims: "[296, 192]", math: "Softmax((Q * K^T)/sqrt(64)) * V", func: "miniai_bidirectional_attention()", simd: "Full dot product", mem: "Attn matrix", desc: "Full attention across patches and queries." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[296, 192]", math: "proj = attn * W_o", func: "miniai_gemm_dispatch()", simd: "GEMM projection", mem: "In-place", desc: "Projects attention outputs back to hidden dim." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "h' = h + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "GELU MLP Feed-Forward with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: h' bypassed around MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN LayerNorm", stage: "stage-norm", dims: "[296, 192]", math: "LN(h')", func: "miniai_layernorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP LayerNorm." },
+            { name: "MLP Expansion", stage: "stage-mlp", dims: "[296, 768]", math: "GELU(LN(h') * W_fc)", func: "miniai_gelu_dispatch()", simd: "Quantized GEMV", mem: "768 floats", desc: "Expands features by 4x." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[296, 192]", math: "down = fc * W_proj", func: "miniai_gemm_dispatch()", simd: "GEMM down-proj", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "h'' = h' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "clip",
+        name: "TinyCLIP / CLIP (Vision-Language)",
+        shortName: "TinyCLIP",
+        category: "vision",
+        categoryLabel: "Vision & Multimodal",
+        icon: "🖇️",
+        badgeClass: "badge-vision",
+        models: "tinyclip-8m-3m",
+        cFile: "src/models/model_clip.c",
+        isMultimodal: true,
+        overview: "Contrastive Vision-Language dual-encoder. Bridges visual features from a ViT image encoder and text semantics from a Causal Text Transformer into a shared normalized embedding space for instant zero-shot image classification and multimodal search.",
+        features: ["Dual ViT + Text", "Shared Latent Space", "L2 Normalization", "Cosine Similarity", "Zero-Shot"],
+        defaults: { seq: 77, dim: 256, layers: 8, heads: 4, kvHeads: 4, interDim: 1024, vocab: 49408 },
+        codeSnippet: `// TinyCLIP Dual-Stream Zero-Shot Classifier (src/models/model_clip.c)
+miniai_clip_zeroshot_t miniai_clip_classify(
+    miniai_model_t *model, const float *img_pixels, const char **labels, int32_t num_labels
+) {
+    // Stream A: ViT Image Encoder
+    float img_embed[256];
+    miniai_clip_encode_image(img_embed, model, img_pixels);
+    miniai_vec_l2_normalize(img_embed, 256);
+
+    // Stream B: Causal Text Transformer
+    float txt_embeds[num_labels][256];
+    for (int i = 0; i < num_labels; ++i) {
+        miniai_clip_encode_text(txt_embeds[i], model, labels[i]);
+        miniai_vec_l2_normalize(txt_embeds[i], 256);
+    }
+
+    // Convergence: Normalized Cosine Similarity Matrix
+    float similarities[num_labels];
+    for (int i = 0; i < num_labels; ++i) {
+        similarities[i] = miniai_vec_dot_dispatch(img_embed, txt_embeds[i], 256) * model->logit_scale;
+    }
+    miniai_softmax_dispatch(similarities, similarities, num_labels);
+    return miniai_top_result(similarities, labels, num_labels);
+}`,
+        streams: [
+          {
+            id: "vision_stream",
+            title: "📸 Vision Stream (ViT Image Encoder)",
+            badge: "Vision Track",
+            badgeClass: "lane-vision",
+            nodes: [
+              { name: "Image Input", stage: "stage-vision", dims: "[3, 224, 224]", math: "Input Image Pixels", func: "stbi_load_from_memory()", simd: "RGB norm", mem: "Image buffer", desc: "Decodes and normalizes raw image pixels." },
+              { name: "16×16 Patch Embed", stage: "stage-vision", dims: "[196, 256]", math: "Patch16(RGB) * W_patch", func: "miniai_vit_patch_embed()", simd: "Vectorized patch dot", mem: "196 tokens", desc: "Linear projection of non-overlapping patches." },
+              { name: "ViT Encoder Stack × 8", stage: "stage-attention", dims: "[197, 256]", math: "ViT_Encoder([CLS; Patches]) × 8", func: "miniai_encoder_layer_forward()", simd: "Multi-threaded GEMM", mem: "Visual tokens", desc: "8 transformer encoder layers capturing visual features." },
+              { name: "Extract [CLS] Token", stage: "stage-head", dims: "[256]", math: "cls = h[0]", func: "Pointer slice", simd: "Zero-copy", mem: "CLS vector", desc: "Extracts aggregate visual representation." },
+              { name: "Vision Projection", stage: "stage-head", dims: "[256]", math: "z_img = cls * W_v_proj", func: "miniai_gemv_dispatch()", simd: "Projection GEMV", mem: "Shared space", desc: "Projects visual token into shared multimodal latent space." },
+              { name: "L2 Unit Normalization", stage: "stage-norm", dims: "[256]", math: "z_img = z_img / ||z_img||_2", func: "miniai_vec_l2_normalize()", simd: "Vector norm", mem: "Unit vector", desc: "Normalizes onto the unit hypersphere." }
+            ]
+          },
+          {
+            id: "text_stream",
+            title: "💬 Text Stream (Causal Text Transformer)",
+            badge: "Language Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "Prompt Template", stage: "stage-input", dims: "[77]", math: "\"a photo of a {label}\"", func: "miniai_tokenizer_bpe_encode()", simd: "BPE lookup", mem: "Prompt tokens", desc: "Tokenizes candidate classification prompts." },
+              { name: "Text Embedding", stage: "stage-input", dims: "[77, 256]", math: "W_te[token] + W_pe[pos]", func: "miniai_vec_add_dispatch()", simd: "Vector add", mem: "Text embeddings", desc: "Combines token and learned positional embeddings." },
+              { name: "Text Transformer × 8", stage: "stage-attention", dims: "[77, 256]", math: "CausalTextTransformer × 8", func: "miniai_gpt2_forward_step()", simd: "Causal attention", mem: "Text representations", desc: "8 causal decoder layers capturing textual semantics." },
+              { name: "Extract [EOT] Token", stage: "stage-head", dims: "[256]", math: "eot = h[eot_pos]", func: "Pointer slice", simd: "Zero-copy", mem: "EOT vector", desc: "Extracts End-Of-Text semantic representation." },
+              { name: "Text Projection", stage: "stage-head", dims: "[256]", math: "z_txt = eot * W_t_proj", func: "miniai_gemv_dispatch()", simd: "Projection GEMV", mem: "Shared space", desc: "Projects text token into shared multimodal latent space." },
+              { name: "L2 Unit Normalization", stage: "stage-norm", dims: "[256]", math: "z_txt = z_txt / ||z_txt||_2", func: "miniai_vec_l2_normalize()", simd: "Vector norm", mem: "Unit vector", desc: "Normalizes onto the unit hypersphere." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "⚡ Multimodal Contrastive Convergence Hub",
+          desc: "Normalized Vision and Text embeddings meet at the shared Cosine Similarity Dot Product matrix.",
+          nodes: [
+            { name: "Cosine Dot Product Matrix", stage: "stage-attention", dims: "[N]", math: "sim_i = (z_img · z_txt_i) * exp(logit_scale)", func: "miniai_vec_dot_dispatch()", simd: "Fused dot product", mem: "Similarity scores", desc: "Calculates angular distance between image and text concepts." },
+            { name: "Softmax Zero-Shot Classes", stage: "stage-output", dims: "[N]", math: "P(label_i) = Softmax(sim_i)", func: "miniai_softmax_dispatch()", simd: "Vectorized Softmax", mem: "Class probabilities", desc: "Produces zero-shot classification confidence across candidate labels." }
+          ]
+        }
+      },
+      {
+        id: "kokoro",
+        name: "Kokoro-82M (Text-to-Speech)",
+        shortName: "Kokoro-82M",
+        category: "audio",
+        categoryLabel: "Audio & Speech",
+        icon: "🔊",
+        badgeClass: "badge-audio",
+        models: "kokoro-82m",
+        cFile: "src/models/model_kokoro.c",
+        isMultimodal: true,
+        overview: "Ultra-fast neural text-to-speech synthesizer. Synthesizes 24 kHz high-fidelity audio via IPA phonemizer, ALBERT contextual encoder, BiLSTM prosody predictor, StyleTTS 2 style conditioning, and ISTFTNet vocoder with Snake activations.",
+        features: ["IPA Phonemizer", "ALBERT Encoder", "BiLSTM Prosody", "StyleTTS 2", "ISTFTNet Vocoder"],
+        defaults: { seq: 512, dim: 512, layers: 8, heads: 8, kvHeads: 8, interDim: 2048, vocab: 256 },
+        codeSnippet: `// Kokoro-82M Text-to-Speech Synthesis (src/models/model_kokoro.c)
+miniai_audio_t miniai_kokoro_synthesize(
+    miniai_model_t *model, const char *text, const float *style_vector
+) {
+    // Stream A: Text & Phonetics
+    miniai_phonemize_text(phonemes, text);
+    miniai_albert_encoder(phoneme_repr, phonemes, &model->albert);
+
+    // Stream B: Speaker Timbre & Style Vector (256 dims)
+    // Convergence: BiLSTM Prosody + AdaIN Generator + ISTFTNet Vocoder
+    miniai_bilstm_predict_durations(durations, phoneme_repr, style_vector, &model->prosody);
+    miniai_generate_mel_spectrogram(mel, phoneme_repr, durations, style_vector, &model->generator);
+    miniai_istftnet_vocoder(audio_pcm, mel, &model->vocoder);
+    return audio_pcm; // 24 kHz studio quality PCM
+}`,
+        streams: [
+          {
+            id: "text_stream",
+            title: "🗣️ Text & Phonetics Stream",
+            badge: "Linguistic Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "Input Text", stage: "stage-input", dims: "[Chars]", math: "Raw English Text", func: "Text preprocessor", simd: "String parsing", mem: "Input string", desc: "Normalized input sentence with smart typography." },
+              { name: "IPA Phonemizer", stage: "stage-input", dims: "[P]", math: "Text → CMU/IPA Phonemes", func: "miniai_phonemize_text()", simd: "Lookup dictionary", mem: "Phoneme tokens", desc: "Converts text and contractions into discrete phonetic pieces." },
+              { name: "ALBERT Context Encoder", stage: "stage-attention", dims: "[P, 512]", math: "SharedTransformer(Phonemes)", func: "miniai_albert_encoder()", simd: "GEMM micro-kernels", mem: "Phoneme features", desc: "Cross-layer shared transformer extracting contextual phoneme representations." }
+            ]
+          },
+          {
+            id: "style_stream",
+            title: "🎭 Speaker Timbre Stream",
+            badge: "Acoustic Style Track",
+            badgeClass: "lane-style",
+            nodes: [
+              { name: "Target Voice ID", stage: "stage-input", dims: "[1]", math: "Voice Key: af_bella, am_adam...", func: "Voice catalog", simd: "Lookup", mem: "Style identifier", desc: "Selects speaker persona and timbre." },
+              { name: "Style Embedding Vector", stage: "stage-input", dims: "[256]", math: "style_vec ∈ ℝ^256", func: "memcpy() style row", simd: "Memory slice", mem: "256 floats", desc: "Continuous acoustic latent vector encoding speaker voice timbre and pacing." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "⚡ Prosody, Synthesis & Neural Vocoder Hub",
+          desc: "Phonetic representations and Speaker Style meet in the BiLSTM Prosody Predictor and ISTFTNet Vocoder.",
+          nodes: [
+            { name: "BiLSTM Prosody Predictor", stage: "stage-prosody", dims: "[P, 128]", math: "BiLSTM(phoneme_repr, style_vec)", func: "miniai_bilstm_dispatch()", simd: "Vectorized LSTM cell", mem: "Duration/pitch", desc: "Predicts expressive phoneme durations and pitch contours." },
+            { name: "Temporal Alignment", stage: "stage-prosody", dims: "[T, 512]", math: "Repeat phoneme by duration", func: "miniai_align_frames()", simd: "Memory expansion", mem: "Frame sequence", desc: "Expands discrete phonemes into continuous temporal acoustic frames." },
+            { name: "AdaIN ResNet Generator", stage: "stage-mlp", dims: "[T, 80]", math: "ResNet(AdaIN(style_vec))", func: "miniai_resnet_forward()", simd: "Dilated Conv1D", mem: "Acoustic features", desc: "Modulates acoustic frame generator with speaker timbre." },
+            { name: "ISTFTNet Vocoder (Snake)", stage: "stage-vocoder", dims: "[T * 256]", math: "x + (1/a) * sin^2(a*x)", func: "miniai_snake_dispatch()", simd: "Periodic transcendental", mem: "Waveform slice", desc: "Periodic activation preserving harmonic speech phase." },
+            { name: "Inverse STFT (IFFT)", stage: "stage-output", dims: "[Samples]", math: "ISTFT(Magnitude, Phase)", func: "miniai_istft_24khz()", simd: "Radix-2 IFFT", mem: "24 kHz Audio PCM", desc: "Synthesizes studio-quality 24 kHz audio waveform directly in pure C." }
+          ]
+        }
+      },
+      {
+        id: "smolvlm",
+        name: "SmolVLM (Compact Multimodal VLM)",
+        shortName: "SmolVLM",
+        category: "vision",
+        categoryLabel: "Vision & Multimodal",
+        icon: "🤖",
+        badgeClass: "badge-vision",
+        models: "smolvlm-256m, smolvlm-500m",
+        cFile: "src/models/model_smolvlm.c",
+        isMultimodal: true,
+        overview: "Compact Vision-Language Model. Combines a high-resolution ViT visual encoder with a 4x pixel-unshuffle spatial compression connector and an autoregressive SmolLM2 causal decoder.",
+        features: ["ViT Visual Encoder", "Pixel-Unshuffle 4x", "Linear Projector", "SmolLM2 Decoder", "Multimodal KV"],
+        defaults: { seq: 2048, dim: 576, layers: 30, heads: 9, kvHeads: 3, interDim: 1536, vocab: 49152 },
+        codeSnippet: `// SmolVLM Multimodal Generation (src/models/model_smolvlm.c)
+miniai_tensor_t *miniai_smolvlm_generate(
+    miniai_model_t *model, const float *img_pixels, const char *prompt_text
+) {
+    miniai_arena_t *arena = model->scratch_arena;
+    // Track 1: ViT Image Encoder & 4x Pixel Unshuffle Spatial Compression
+    miniai_tensor_t *img_feats = miniai_vit_encode(model->vision_encoder, img_pixels);
+    miniai_tensor_t *unshuffled = miniai_pixel_unshuffle(img_feats, scale=2);
+    miniai_gemm_dispatch(visual_tokens->data, unshuffled->data, model->mm_projector_w);
+
+    // Track 2: User Prompt Text Tokens
+    // Convergence: Interleave into Unified Multimodal Sequence
+    miniai_tensor_t *full_sequence = miniai_combine_multimodal(visual_tokens, prompt_tokens);
+    return miniai_llama_generate(model->llm_backbone, full_sequence);
+}`,
+        streams: [
+          {
+            id: "vision_stream",
+            title: "🖼️ Visual Backbone Stream",
+            badge: "Vision Track",
+            badgeClass: "lane-vision",
+            nodes: [
+              { name: "Image Pixels", stage: "stage-vision", dims: "[3, 384, 384]", math: "Normalized RGB Input", func: "stbi_load_from_memory()", simd: "RGB norm", mem: "Image buffer", desc: "High-resolution input image decoded from byte stream." },
+              { name: "ViT Visual Encoder", stage: "stage-vision", dims: "[576, 768]", math: "ViT_Encoder(Patches)", func: "miniai_vit_encode()", simd: "Multi-threaded GEMM", mem: "Visual features", desc: "Dense visual feature extraction across spatial patches." },
+              { name: "Pixel-Unshuffle 4×", stage: "stage-adapter", dims: "[144, 3072]", math: "Spatial 2x down, Dim 4x up", func: "miniai_pixel_unshuffle()", simd: "Memory strided gather", mem: "144 compact tokens", desc: "Compresses spatial resolution by 4x to save LLM context window." },
+              { name: "Linear Adapter W_mm", stage: "stage-adapter", dims: "[144, 576]", math: "unshuffled * W_mm", func: "miniai_gemm_dispatch()", simd: "Quantized GEMM", mem: "Adapted tokens", desc: "Projects compressed visual tokens into SmolLM2 language embedding dimension." }
+            ]
+          },
+          {
+            id: "prompt_stream",
+            title: "💬 Language Prompt Stream",
+            badge: "Text Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "User Prompt", stage: "stage-input", dims: "[Chars]", math: "\"Describe this picture...\"", func: "String buffer", simd: "Scalar", mem: "Prompt text", desc: "User instruction or multimodal question." },
+              { name: "BPE Tokenizer", stage: "stage-input", dims: "[T]", math: "BPE_Encode(Prompt)", func: "miniai_tokenizer_bpe_encode()", simd: "DJB2 hash table", mem: "Integer tokens", desc: "Encodes prompt text into vocabulary token IDs." },
+              { name: "Language Embedding", stage: "stage-input", dims: "[T, 576]", math: "W_embed[tokens]", func: "memcpy() rows", simd: "Memory bound", mem: "Text embeddings", desc: "Retrieves language embedding vectors for prompt tokens." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "⚡ Multimodal Fusion & Autoregressive LLM Hub",
+          desc: "Visual tokens and Prompt tokens concatenate into a single unified context for the SmolLM2 language backbone.",
+          nodes: [
+            { name: "Multimodal Token Fusion", stage: "stage-input", dims: "[144 + T, 576]", math: "[Visual_Tokens; Text_Tokens]", func: "miniai_concat_tokens()", simd: "Contiguous slice", mem: "Fused sequence", desc: "Interleaves visual embeddings directly alongside prompt tokens." },
+            { name: "SmolLM2 Backbone × 30", stage: "stage-attention", dims: "[1, 576]", math: "CausalLLM(RoPE, GQA, SwiGLU)", func: "miniai_llama_forward_step()", simd: "4-row unrolled GEMV", mem: "Multimodal KV Cache", desc: "Autoregressively decodes answer grounded in both image and text." },
+            { name: "LM Head & Token Output", stage: "stage-output", dims: "[1, 49152]", math: "Softmax(h * W_head)", func: "miniai_sample_token()", simd: "Top-p sampling", mem: "Generated text", desc: "Generates output explanation tokens." }
+          ]
+        }
+      },
+      {
+        id: "laya",
+        name: "Laya (System-1 Decision Transformer)",
+        shortName: "Laya (Decisions)",
+        category: "decision",
+        categoryLabel: "Autonomous Decisions",
+        icon: "⚡",
+        badgeClass: "badge-decision",
+        models: "laya_q8_0.miniai",
+        cFile: "src/models/model_laya.c",
+        isMultimodal: false,
+        overview: "Ultra-fast calibrated System-1 Decision Transformer for autonomous agent control. Built upon a ModernBERT backbone, it evaluates candidate actions via [MASK] token logit scoring and determines whether to Act immediately or Escalate to frontier reasoning.",
+        features: ["ModernBERT Backbone", "Decision Head", "[MASK] Option Scoring", "Act vs. Escalate", "Sub-10ms Latency"],
+        defaults: { seq: 512, dim: 768, layers: 22, heads: 12, kvHeads: 12, interDim: 1152, vocab: 50368 },
+        codeSnippet: `// Laya System-1 Decision Transformer (src/models/model_laya.c)
+miniai_decision_t miniai_laya_decide(
+    miniai_model_t *model, const char *state_context, const char **candidate_actions, int32_t num_actions
+) {
+    int32_t tokens[512];
+    int32_t mask_pos = miniai_laya_format_prompt(tokens, state_context);
+    miniai_tensor_t *h = miniai_modernbert_forward(model, tokens, seq_len);
+    float *mask_repr = (float*)h->data + mask_pos * hidden_dim;
+    float act_logit = miniai_vec_dot_dispatch(mask_repr, model->act_head_w, hidden_dim);
+    float p_act = miniai_sigmoid(act_logit);
+    float scores[num_actions];
+    for (int i = 0; i < num_actions; ++i) {
+        scores[i] = miniai_score_action(mask_repr, candidate_actions[i], model);
+    }
+    return miniai_package_decision(scores, candidate_actions, p_act);
+}`,
+        macroPipeline: [
+          { name: "State Context + [MASK]", stage: "stage-input", dims: "[S]", math: "Observation + [MASK] Slot", func: "miniai_laya_format_prompt()", simd: "BPE encode", mem: "Tokens array", desc: "Encodes system state and goal with a [MASK] option slot." },
+          { name: "ModernBERT Backbone × 22", isLoop: true, stage: "stage-loop", dims: "[S, 768]", math: "ModernBERT(Bidi-RoPE, GeGLU) × 22", func: "miniai_modernbert_forward()", simd: "Parallel GEMM", mem: "Encoder representations", desc: "22 bidirectional layers across observation context." },
+          { name: "Extract [MASK] Token", stage: "stage-head", dims: "[1, 768]", math: "mask_repr = h[mask_pos]", func: "Pointer offset slice", simd: "Zero-copy", mem: "Decision state vector", desc: "Extracts decision-focused representation at the [MASK] position." },
+          { name: "Act vs Escalate Policy", stage: "stage-head", dims: "[1]", math: "p_act = Sigmoid(mask · W_act)", func: "miniai_sigmoid()", simd: "Vector dot product", mem: "Probability scalar", desc: "Calibrated execution confidence determining whether to Act or Escalate." },
+          { name: "Candidate Action Scoring", stage: "stage-output", dims: "[K]", math: "Softmax(Score(mask, Action_i))", func: "miniai_score_action()", simd: "Vector dot + Softmax", mem: "Action scores", desc: "Scores discrete candidate action choices directly from representation space." }
+        ],
+        microSchematic: {
+          stage1Title: "Bidirectional Observation Attention with Residual Bypass",
+          stage1Bypass: "Skip Connection Wire: h bypassed around Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[S, 768]", math: "RMSNorm(h, γ)", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Scale-only normalization before attention." },
+            { name: "Fused QKV GEMM", stage: "stage-attention", dims: "[S, 2304]", math: "QKV = norm_h * W_qkv", func: "miniai_gemm_dispatch()", simd: "Tile GEMM", mem: "QKV buffer", desc: "Linear projection into Q, K, and V." },
+            { name: "Bidi-RoPE Encoding", stage: "stage-attention", dims: "[S, 768]", math: "RoPE(Q, pos) & RoPE(K, pos)", func: "miniai_rope_dispatch()", simd: "Bidirectional rotation", mem: "In-place", desc: "Bidirectional Rotary Embedding." },
+            { name: "Full Attention", stage: "stage-attention", dims: "[S, 768]", math: "Softmax((Q * K^T)/sqrt(d)) * V", func: "miniai_bidirectional_attention()", simd: "Flash attention", mem: "Attn activations", desc: "Global attention across observation context." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[S, 768]", math: "proj = attn * W_o", func: "miniai_gemm_dispatch()", simd: "GEMM projection", mem: "Projection buffer", desc: "Projects heads back to hidden dim." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "h' = h + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "GeGLU MLP Feed-Forward with Residual Bypass",
+          stage2Bypass: "Skip Connection Wire: h' bypassed around GeGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[S, 768]", math: "RMSNorm(h', γ_ffn)", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized norm", mem: "Arena slice", desc: "Pre-MLP scale normalization." },
+            { name: "GeGLU Gated Unit", stage: "stage-mlp", dims: "[S, 1152]", math: "(gate * GELU(gate)) ⊙ up", func: "miniai_geglu_dispatch()", simd: "Fused GeGLU kernel", mem: "Gated activations", desc: "GeGLU non-linear representation." },
+            { name: "Down Projection", stage: "stage-mlp", dims: "[S, 768]", math: "down = geglu * W_down", func: "miniai_gemm_dispatch()", simd: "GEMM down-proj", mem: "Down buffer", desc: "Down-projection back to hidden dim." }
+          ],
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "h'' = h' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "embeddinggemma",
+        name: "EmbeddingGemma 2 (Multimodal MRL Embeddings)",
+        shortName: "EmbeddingGemma 2",
+        category: "vision",
+        categoryLabel: "Vision & Multimodal",
+        icon: "🌐",
+        badgeClass: "badge-multimodal",
+        models: "google/embeddinggemma-2",
+        cFile: "src/models/model_embeddinggemma.c",
+        isMultimodal: true,
+        overview: "Google DeepMind's unified multimodal embedding architecture mapping text, vision (16×16 patches), and audio (80-channel log-Mel) into a shared 768-d unit sphere with Matryoshka Representation Learning (MRL) flexible dimension truncation (128, 256, 512, 768).",
+        features: ["Text + Vision + Audio", "Matryoshka MRL Truncation", "Gemma-2 GeGLU RoPE", "Soft-Capped Attention", "L2 Unit Normalization"],
+        defaults: { seq: 2048, dim: 768, layers: 18, heads: 8, kvHeads: 4, interDim: 2048, vocab: 256000 },
+        codeSnippet: `// EmbeddingGemma 2 Unified Multimodal Embeddings (src/models/model_embeddinggemma.c)
+bool miniai_embeddinggemma_model_embed_text(
+    miniai_model_t *model, const char *text, int out_dim, float *out_embedding
+) {
+    int32_t tokens[2048];
+    int n_tok = miniai_tokenizer_bpe_encode(model->bpe, text, tokens, 2048);
+    // 1. Text Transformer Backbone (RoPE + RMSNorm + GeGLU + Softcap)
+    float h[2048 * 768];
+    miniai_embeddinggemma_forward_stack(model, tokens, n_tok, h);
+    // 2. Mean Pooling across token sequence
+    float pooled[768];
+    miniai_mean_pool(h, n_tok, 768, pooled);
+    // 3. Text Projection + Matryoshka MRL Truncation & L2 Norm
+    apply_mrl_and_l2_norm(pooled, 768, out_dim, out_embedding);
+    return true;
+}`,
+        streams: [
+          {
+            id: "text_stream",
+            title: "💬 Text Stream (Gemma-2 Backbone)",
+            badge: "Language Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "Token Input", stage: "stage-input", dims: "[S]", math: "token_ids ∈ [0, 256000)", func: "miniai_tokenizer_bpe_encode()", simd: "BPE lookup", mem: "Tokens array", desc: "Tokenizes input text or search queries into Gemma vocabulary IDs." },
+              { name: "Scaled Embedding", stage: "stage-input", dims: "[S, 768]", math: "x = W_te[token] * sqrt(d)", func: "miniai_vec_scale()", simd: "Memory bus bound", mem: "Arena slice", desc: "Embeds tokens and scales activations by sqrt(hidden_dim)." },
+              { name: "Gemma-2 Stack × 18", stage: "stage-attention", dims: "[S, 768]", math: "Transformer(RoPE, Softcap, GeGLU) × 18", func: "miniai_embeddinggemma_forward_stack()", simd: "AVX2/NEON FMA", mem: "Scratch activations", desc: "18 bidirectional layers with logit soft-capping (cap=50) and GeGLU." },
+              { name: "Mean Pooling", stage: "stage-norm", dims: "[768]", math: "pooled = (1/S) * sum(h_s)", func: "Vector mean reduction", simd: "Vector add tree", mem: "Pooled vector", desc: "Averages token embeddings over the sequence length." }
+            ]
+          },
+          {
+            id: "vision_stream",
+            title: "📸 Vision Stream (ViT Patch16)",
+            badge: "Vision Track",
+            badgeClass: "lane-vision",
+            nodes: [
+              { name: "Image Input", stage: "stage-vision", dims: "[3, 224, 224]", math: "RGB Pixels", func: "stbi_load_from_memory()", simd: "RGB norm", mem: "Planar floats", desc: "Decodes JPEG/PNG image and rescales to [-1, 1]." },
+              { name: "16×16 Patch Projection", stage: "stage-vision", dims: "[196, 768]", math: "Patch16(RGB) * W_patch", func: "miniai_gemm()", simd: "Linear patch GEMM", mem: "196 patch tokens", desc: "Extracts 196 non-overlapping 16×16 pixel patches." },
+              { name: "Pos Embedding Add", stage: "stage-attention", dims: "[196, 768]", math: "h = h + W_pos", func: "miniai_vec_add_dispatch()", simd: "Vector add", mem: "Spatial tokens", desc: "Adds 2D learned spatial positional embeddings." },
+              { name: "Spatial Mean Pooling", stage: "stage-norm", dims: "[768]", math: "pooled_v = (1/196) * sum(h_p)", func: "Spatial mean reduction", simd: "Vector add tree", mem: "Pooled visual vector", desc: "Averages spatial tokens into aggregate visual representation." },
+              { name: "Vision Projection", stage: "stage-head", dims: "[768]", math: "proj_v = pooled_v * W_v_proj", func: "miniai_gemm()", simd: "Projection GEMM", mem: "Shared space", desc: "Projects visual vector into 768-d shared space." }
+            ]
+          },
+          {
+            id: "audio_stream",
+            title: "🎙️ Audio Stream (Log-Mel Front-End)",
+            badge: "Audio Track",
+            badgeClass: "lane-audio",
+            nodes: [
+              { name: "Audio PCM Input", stage: "stage-audio", dims: "[16000 × T]", math: "16kHz Mono PCM", func: "miniai_audio_load_wav()", simd: "Single-channel stream", mem: "PCM array", desc: "Loads 16kHz uncompressed mono audio waveforms." },
+              { name: "Log-Mel Filterbank", stage: "stage-audio", dims: "[80, F]", math: "log(Mel_FB(FFT(x)))", func: "miniai_audio_log_mel_spectrogram()", simd: "Radix-2 FFT", mem: "80-channel mel", desc: "Computes 80-channel log-mel spectrogram frames." },
+              { name: "Temporal Mean Pooling", stage: "stage-norm", dims: "[80]", math: "pooled_a = (1/F) * sum(mel_f)", func: "Temporal mean reduction", simd: "Vector accumulator", mem: "Acoustic features", desc: "Averages acoustic features across temporal spectrogram frames." },
+              { name: "Audio Projection", stage: "stage-head", dims: "[768]", math: "proj_a = pooled_a * W_a_proj", func: "miniai_gemm()", simd: "Projection GEMM", mem: "Shared space", desc: "Projects acoustic features into 768-d shared space." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "🌐 Unified 768-d Multimodal Space & Matryoshka (MRL) Hub",
+          desc: "Text, vision, and audio project into a shared coordinate space with flexible Matryoshka dimension truncation (128, 256, 512, 768).",
+          nodes: [
+            { name: "MRL Dimension Truncation", stage: "stage-head", dims: "[k] (k ∈ {128, 256, 512, 768})", math: "emb_k = emb[0 : k]", func: "Slice prefix slice", simd: "Zero-copy prefix", mem: "Truncated vector", desc: "Preserves top representation sub-dimensions without loss of semantic fidelity." },
+            { name: "L2 Unit Normalization", stage: "stage-norm", dims: "[k]", math: "z = emb_k / ||emb_k||_2", func: "miniai_vec_l2_normalize()", simd: "Vector L2 norm", mem: "Unit sphere vector", desc: "Projects embedding onto unit hypersphere for instant dot product cosine similarity." }
+          ]
+        }
+      },
+      {
+        id: "lfm3",
+        name: "Liquid AI LFM3 (Tri-Hybrid Architecture)",
+        shortName: "Liquid AI LFM3",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "💧",
+        badgeClass: "badge-llm",
+        models: "lfm3-1.7b, lfm3-series",
+        cFile: "src/models/model_lfm3.c",
+        isMultimodal: false,
+        overview: "Heterogeneous tri-hybrid architecture coupling 13 Gated Short Convolutions (width-7 causal depthwise 1D conv with persistent recurrent ring-buffers), 5 Sliding-Window Attention layers (W=256), and 6 Global Attention layers with QK-RMSNorm, head-wise sigmoid output gating, and SwiGLU MLPs.",
+        features: ["RoPE (SWA & Global)", "SWA (W=256) + Global GQA", "SwiGLU", "Sandwich & QK-RMSNorm", "13 Short Convolutions (K=7)", "Head Gating"],
+        defaults: { seq: 8192, dim: 2048, layers: 24, heads: 16, kvHeads: 4, interDim: 7680, vocab: 128000 },
+        codeSnippet: `// Forward step for Liquid AI LFM3 tri-hybrid architecture (src/models/model_lfm3.c)
+bool miniai_lfm3_step(
+    miniai_model_t *model, int32_t token, int pos, float *out_logits
+) {
+    // 1. Look up token embedding from mmap weights
+    // 2. 24 heterogeneous layers (Conv, SWA W=256, Global Attn)
+    for (int l = 0; l < num_layers; ++l) {
+        lfm3_layer_type_t ltype = lfm3_get_layer_type(model, l);
+        lfm3_rmsnorm(norm_x, xc, layer[l].op_norm, 1, H, eps);
+        if (ltype == LFM3_LAYER_CONV) {
+            lfm3_conv_forward(model, l, 1, &dims, &scratch, x_next);
+        } else {
+            lfm3_attn_forward(model, l, ltype, pos, 1, max_seq_len, &dims, &scratch, x_next);
+        }
+        if (layer[l].post_op_norm) lfm3_rmsnorm(x_next, x_next, layer[l].post_op_norm, 1, H, eps);
+        miniai_vec_add(xc, xc, x_next, H);
+
+        lfm3_rmsnorm(norm_x, xc, layer[l].ffn_norm, 1, H, eps);
+        lfm3_mlp_forward(model, l, 1, &dims, &scratch, x_next);
+        if (layer[l].post_ffn_norm) lfm3_rmsnorm(x_next, x_next, layer[l].post_ffn_norm, 1, H, eps);
+        miniai_vec_add(xc, xc, x_next, H);
+    }
+    // 3. Final RMSNorm & LM Head projection
+    lfm3_rmsnorm(norm_last, last_x, model->norm, 1, H, eps);
+    miniai_gemm(out_logits, norm_last, model->lm_head, dt_lm, NULL, 1, vocab_size, H, pool);
+    return true;
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, V-1]", func: "miniai_bpe_encode()", simd: "BPE Tokenizer", mem: "Stack integer", desc: "Maps text piece to integer vocabulary ID via BPE tokenizer table." },
+          { name: "Embedding", stage: "stage-input", dims: "[1, 2048]", math: "x = embed_tokens[token]", func: "miniai_embedding_lookup()", simd: "Memory bus bound", mem: "Scratch arena slice", desc: "Reads token embedding directly from memory-mapped weights (F32/Q8_0/Q4_0)." },
+          { name: "Tri-Hybrid Stack × 24", isLoop: true, stage: "stage-loop", dims: "[1, 2048]", math: "Layer_l(x) = x + MLP(RMSNorm(x + Op(RMSNorm(x))))", func: "miniai_lfm3_step()", simd: "Conv1D + SWA + Global GQA", mem: "Linear ring buffer & KV cache", desc: "24 heterogeneous layers: 13 Gated Short Conv1D (K=7), 5 Sliding Window Attention (W=256), 6 Global Attention." },
+          { name: "Final RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "final_x = RMSNorm(x, γ_final)", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Final normalized vector", desc: "Applies scale-only RMSNorm across final hidden dimensions." },
+          { name: "LM Head GEMM", stage: "stage-head", dims: "[1, 128000]", math: "logits = final_x * W_head", func: "miniai_gemm()", simd: "Multi-threaded vocab GEMM", mem: "Logits array (128k floats)", desc: "Projects final hidden states to vocabulary distribution." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token integer", desc: "Samples next token with temperature, top-p, and repetition penalties." }
+        ],
+        microSchematic: {
+          stage1Title: "Tri-Hybrid Operator Sub-Block (Conv1D / SWA / Global Attn)",
+          stage1Bypass: "Skip Connection Wire: x bypassed around Operator",
+          stage1Trunk: [
+            { name: "Pre-Op RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x) = (x / RMS(x)) * γ", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Scale-only normalization before operator." },
+            { name: "Operator Core", stage: "stage-attention", dims: "[1, 2048]", math: "Op(norm(x)) ∈ {Conv1D, SWA, Global}", func: "lfm3_conv_forward() / lfm3_attn_forward()", simd: "SIMD Ring Conv & GQA", mem: "State / KV cache", desc: "ShortConv K=7 ring-buffer update or QK-norm GQA with head-wise sigmoid gate." },
+            { name: "Post-Op Sandwich Norm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x_{next}) = RMSNorm(x_{next})", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "x_next buffer", desc: "Sandwich RMSNorm applied to operator output before residual addition." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + x_{next}", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "SwiGLU Feed-Forward Sub-Block with Sandwich Norm",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around SwiGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x') = (x' / RMS(x')) * γ_ffn", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-MLP scale normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Gate GEMM", stage: "stage-mlp", dims: "[1, 7680]", math: "gate = norm * W_1", func: "miniai_gemm()", simd: "4-row unrolling", mem: "Intermediate gate", desc: "Gate projection." },
+            branchSilu: { name: "SiLU Activation", stage: "stage-mlp", dims: "[1, 7680]", math: "silu(gate) = gate * sigmoid(gate)", func: "miniai_swiglu_dispatch()", simd: "Vector exp approx", mem: "In-place", desc: "Smooth non-linearity." },
+            branchUp:   { name: "Up GEMM", stage: "stage-mlp", dims: "[1, 7680]", math: "up = norm * W_3", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Intermediate up", desc: "Up projection." },
+            mulJunction:{ type: "mul", label: "⊗", name: "Elementwise Multiply", math: "swiglu = silu(gate) ⊙ up", func: "miniai_vec_mul_dispatch()" },
+            downProj:   { name: "Down GEMM", stage: "stage-mlp", dims: "[1, 2048]", math: "down = swiglu * W_2", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Down buffer", desc: "Projects expanded features back to hidden dim." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "lfm2_moe",
+        name: "Liquid AI LFM2.5 MoE (Hybrid Conv + Sparse MoE)",
+        shortName: "Liquid AI LFM2.5",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "⚡",
+        badgeClass: "badge-llm",
+        models: "LFM2.5-8B-A1B, lfm2-series",
+        cFile: "src/models/model_lfm2_moe.c",
+        isMultimodal: false,
+        overview: "Flagship hybrid reasoning architecture coupling 18 Gated Short Convolutions (K=3 depthwise 1D conv) and 6 Global GQA Attention layers with 32-expert Sparse Mixture-of-Experts (top-4 routing with expert selection bias) and dense SwiGLU MLP warmup.",
+        features: ["RoPE (128k Context)", "Global GQA + Conv1D", "SwiGLU / Top-4 MoE", "RMSNorm", "32-Expert MoE", "Short Conv1D (K=3)"],
+        defaults: { seq: 4096, dim: 2048, layers: 24, heads: 32, kvHeads: 8, interDim: 7168, vocab: 128000 },
+        codeSnippet: `// Forward step for Liquid AI LFM2.5 MoE (src/models/model_lfm2_moe.c)
+bool miniai_lfm2_moe_step(
+    miniai_model_t *model, int32_t token, int pos, float *out_logits
+) {
+    // 1. Embedding lookup
+    // 2. 24 layers: 18 ShortConv K=3, 6 Full Attention; 2 Dense FFN, 22 Sparse MoE
+    for (int l = 0; l < num_layers; ++l) {
+        if (is_conv) lfm2_conv_forward(model, l, 1, &dims, &scratch, x_next);
+        else lfm2_attn_forward(model, l, pos, 1, max_seq_len, &dims, &scratch, x_next);
+        // FFN: Dense SwiGLU or Top-4 Sigmoid MoE Routing
+        lfm2_ffn_forward(model, l, ffn_type, 1, &dims, &scratch, x_next);
+    }
+    return miniai_gemm(out_logits, norm_last, lm_head, ...);
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, V-1]", func: "miniai_bpe_encode()", simd: "BPE Tokenizer", mem: "Stack integer", desc: "Maps text piece to integer vocabulary ID via BPE tokenizer table." },
+          { name: "Embedding", stage: "stage-input", dims: "[1, 2048]", math: "x = embed_tokens[token]", func: "miniai_embedding_lookup()", simd: "Memory bus bound", mem: "Scratch arena slice", desc: "Reads token embedding directly from memory-mapped weights (F32/Q8_0/Q4_0)." },
+          { name: "Hybrid Conv/Attn Stack × 24", isLoop: true, stage: "stage-loop", dims: "[1, 2048]", math: "Layer_l(x) = x + FFN(RMSNorm(x + Op(RMSNorm(x))))", func: "miniai_lfm2_moe_step()", simd: "Conv1D + GQA + Sparse MoE", mem: "Ring buffer & KV cache", desc: "24 heterogeneous layers: 18 ShortConv (K=3), 6 Full Attention, 32-Expert MoE." },
+          { name: "Final RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "final_x = RMSNorm(x, γ_{emb})", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Final normalized vector", desc: "Scale-only embedding normalization before LM head." },
+          { name: "LM Head GEMM", stage: "stage-head", dims: "[1, 128000]", math: "logits = final_x * W_{head}", func: "miniai_gemm_dispatch()", simd: "Multi-threaded vocab GEMV", mem: "Output logits", desc: "Projects final hidden states to vocabulary distribution." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token integer", desc: "Samples next token with temperature, top-p, and repetition penalties." }
+        ],
+        microSchematic: {
+          title: "Hybrid Convolution / GQA + 32-Expert MoE Block",
+          stage1Title: "Sequence-Mixing: Gated ShortConv (K=3) or Full GQA",
+          stage1Bypass: "Residual Connection: x bypassed around sequence operator",
+          stage1Trunk: [
+            { name: "Operator RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x) = (x / RMS(x)) * γ_{op}", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-operator RMSNorm." },
+            { name: "Operator Core", stage: "stage-attention", dims: "[1, 2048]", math: "Op(norm(x)) ∈ {ShortConv1D, GQA Attention}", func: "lfm2_conv_forward() / lfm2_attn_forward()", simd: "SIMD Ring Conv & GQA", mem: "State / KV cache", desc: "Causal 1D ring conv (K=3) with input modulation or GQA." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + x_{next}", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "Feed-Forward: Dense SwiGLU (Layers 0-1) or Sparse MoE (Layers 2-23)",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around FFN",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 2048]", math: "norm(x') = (x' / RMS(x')) * γ_{ffn}", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-FFN scale normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Router / Gate", stage: "stage-mlp", dims: "[1, 32]", math: "scores = sigmoid(W_{gate}x) + bias", func: "miniai_moe_route_topk()", simd: "Sigmoid + Top-K", mem: "Top-4 indices", desc: "Top-4 expert selection with normalized probability weighting." },
+            branchSilu: { name: "Active Experts SwiGLU", stage: "stage-mlp", dims: "[4, 1792]", math: "w_i · down_i(silu(gate_i) ⊙ up_i)", func: "miniai_gemm() + miniai_swiglu()", simd: "SwiGLU unrolling", mem: "Expert buffers", desc: "Evaluates 4 active experts and accumulates weighted outputs." },
+            branchUp:   { name: "Expert Accumulator", stage: "stage-mlp", dims: "[1, 2048]", math: "out = ∑ w_k · E_k(norm)", func: "miniai_vec_add_dispatch()", simd: "Vector accumulation", mem: "Accumulated FFN", desc: "Weighted sum of selected expert predictions." },
+            mulJunction:{ type: "add", label: "Σ", name: "Expert Blending", math: "ffn_out = ∑ w_k Expert_k(x)", func: "miniai_vec_add_dispatch()" },
+            downProj:   { name: "FFN Output", stage: "stage-mlp", dims: "[1, 2048]", math: "ffn_out", func: "miniai_gemm()", simd: "Output slice", mem: "Down buffer", desc: "Output projection to hidden dimension." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + ffn_out", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "nanbeige",
+        name: "Nanbeige 4.2 (Looped Transformer + Decoupled Head Dim)",
+        shortName: "Nanbeige 4.2",
+        category: "llm",
+        categoryLabel: "Language & LLM",
+        icon: "🔄",
+        badgeClass: "badge-llm",
+        models: "Nanbeige4.2-3B",
+        cFile: "src/models/model_nanbeige.c",
+        isMultimodal: false,
+        overview: "Looped depth causal transformer architecture reusing 22 physical layers across 2 sequential loops (44 effective layers) with decoupled head dimension (head_dim=128, q_dim=6144), 6:1 GQA (48:8), and inter-loop RMSNorm stabilization.",
+        features: ["RoPE (70M Theta)", "6:1 GQA (48:8)", "SwiGLU", "Inter-Loop RMSNorm", "Decoupled Head Dim (128)", "2 Loops (44 Eff Layers)"],
+        defaults: { seq: 4096, dim: 3072, layers: 22, heads: 48, kvHeads: 8, interDim: 10752, vocab: 166144 },
+        codeSnippet: `// Looped forward step for Nanbeige 4.2 (src/models/model_nanbeige.c)
+bool miniai_nanbeige_step(
+    miniai_model_t *model, int32_t token, int pos, float *out_logits
+) {
+    // 2 Loops across 22 physical layers = 44 effective layers
+    for (int loop = 0; loop < num_loops; ++loop) {
+        for (int l = 0; l < num_layers; ++l) {
+            int cache_idx = loop * num_layers + l;
+            // QKV projections with decoupled head_dim = 128 (q_dim=6144, kv_dim=1024)
+            miniai_gemm(q, norm_x, q_proj_w, dt, q_bias, 1, q_dim, hidden_dim, pool);
+            miniai_gemm(k, norm_x, k_proj_w, dt, k_bias, 1, kv_dim, hidden_dim, pool);
+            miniai_gemm(v, norm_x, v_proj_w, dt, v_bias, 1, kv_dim, hidden_dim, pool);
+            // GQA causal attention & out_proj
+            miniai_gqa_step(out_i, scores, qi, k_layer, v_layer, kv_dtype, 48, 8, 128, kv_len, scale, pool);
+            miniai_gemm(x_next, attn_out, o_proj_w, dt, NULL, 1, hidden_dim, q_dim, pool);
+            // SwiGLU MLP
+            miniai_swiglu(gate, up, intermediate_dim);
+            miniai_gemm(x_next, gate, down_w, dt, NULL, 1, hidden_dim, intermediate_dim, pool);
+        }
+        // Intermediate RMSNorm between loops
+        if (loop < num_loops - 1) miniai_rmsnorm(x, x, norm_w, 1, hidden_dim, eps, pool);
+    }
+    return miniai_gemm(out_logits, norm_last, lm_head_w, ...);
+}`,
+        macroPipeline: [
+          { name: "Token Input", stage: "stage-input", dims: "[1]", math: "token_id ∈ [0, V-1]", func: "miniai_tokenizer_bpe_encode()", simd: "Scalar DJB2 hash lookup", mem: "Stack integer", desc: "Maps text piece to integer vocabulary ID via DJB2 BPE vocabulary table." },
+          { name: "Embedding", stage: "stage-input", dims: "[1, 3072]", math: "x = embed_tokens[token]", func: "miniai_embedding_lookup()", simd: "Memory bus bound", mem: "Scratch arena slice", desc: "Reads token embedding row directly from memory-mapped weights table." },
+          { name: "Looped Decoder Stack × 22 (2 Loops = 44 Eff Layers)", isLoop: true, stage: "stage-loop", dims: "[1, 3072]", math: "Loop_{0..1}(Layer_{0..21}(x))", func: "miniai_nanbeige_step()", simd: "Decoupled QKV + GQA + SwiGLU", mem: "44-layer KV cache", desc: "2 sequential passes through 22 physical layers with intermediate RMSNorm." },
+          { name: "Final RMSNorm", stage: "stage-norm", dims: "[1, 3072]", math: "final_x = RMSNorm(x, γ_{final})", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "norm_last buffer", desc: "Post-loop scale normalization." },
+          { name: "LM Head GEMV", stage: "stage-head", dims: "[1, 166144]", math: "logits = final_x * W_{head}", func: "miniai_gemm_dispatch()", simd: "Multi-threaded vocab GEMV", mem: "Output logits", desc: "Vocabulary projection across 166k token logits." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token integer", desc: "Samples next token with temperature, top-p, and repetition penalties." }
+        ],
+        microSchematic: {
+          stage1Title: "Pre-Attention Sub-Block with Decoupled QKV (head_dim=128) & Residual Skip",
+          stage1Bypass: "Skip Connection Wire: x bypassed around Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[1, 3072]", math: "norm(x) = (x / RMS(x)) * γ", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-attention scale normalization." },
+            { name: "Decoupled QKV Proj", stage: "stage-attention", dims: "[1, 8192]", math: "Q:[48×128], K:[8×128], V:[8×128]", func: "miniai_gemm()", simd: "4-row register unrolling", mem: "Decoupled QKV buffers", desc: "Q: 48 heads × 128 dim (6144); K,V: 8 heads × 128 dim (1024 each) with linear bias." },
+            { name: "RoPE Encoding", stage: "stage-attention", dims: "[1, 6144]", math: "R_θ(pos) * [q, k], θ=70,000,000", func: "miniai_rope_dispatch()", simd: "Complex pair rotation", mem: "In-place", desc: "Rotary embedding applied with base frequency 70,000,000." },
+            { name: "Looped KV-Cache Store", stage: "stage-cache", dims: "[44, Pos, 2048]", math: "KV[loop*22+l][pos] = [K, V]", func: "miniai_kv_cache_store()", simd: "Quantized store", mem: "44-layer KV cache", desc: "Persists key and value states into loop-indexed layer cache." },
+            { name: "GQA Attention (48:8)", stage: "stage-attention", dims: "[1, 6144]", math: "Softmax((Q * K^T)/√128) * V", func: "miniai_gqa_step()", simd: "Multi-threaded GQA", mem: "Attention arena", desc: "6:1 GQA sharing 8 KV heads across 48 query heads." },
+            { name: "Out Projection", stage: "stage-attention", dims: "[1, 3072]", math: "proj = attn_out * W_o", func: "miniai_gemm()", simd: "Column split GEMV", mem: "Projection buffer", desc: "Projects 6,144 decoupled head features back to 3,072 hidden dimension." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + proj", func: "miniai_vec_add_dispatch()" },
+          stage2Title: "SwiGLU Feed-Forward Sub-Block with Residual Skip",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around SwiGLU MLP",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 3072]", math: "norm(x') = (x' / RMS(x')) * γ_{ffn}", func: "miniai_rmsnorm_dispatch()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-MLP scale normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Gate GEMM", stage: "stage-mlp", dims: "[1, 10752]", math: "gate = norm * W_{gate}", func: "miniai_gemm()", simd: "4-row unrolling", mem: "Intermediate gate", desc: "Gate projection to 10,752 intermediate features." },
+            branchSilu: { name: "SiLU Activation", stage: "stage-mlp", dims: "[1, 10752]", math: "silu(gate) = gate * sigmoid(gate)", func: "miniai_swiglu_dispatch()", simd: "Vector exp approx", mem: "In-place", desc: "Smooth non-linearity." },
+            branchUp:   { name: "Up GEMM", stage: "stage-mlp", dims: "[1, 10752]", math: "up = norm * W_{up}", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Intermediate up", desc: "Up projection to 10,752 intermediate features." },
+            mulJunction:{ type: "mul", label: "⊗", name: "Elementwise Multiply", math: "swiglu = silu(gate) ⊙ up", func: "miniai_vec_mul_dispatch()" },
+            downProj:   { name: "Down GEMM", stage: "stage-mlp", dims: "[1, 3072]", math: "down = swiglu * W_{down}", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Down buffer", desc: "Projects intermediate features back to hidden dimension 3,072." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add_dispatch()" }
+        }
+      },
+      {
+        id: "gemma4",
+        name: "Gemma 4 E2B (PLE + Shared KV + Omni-modal)",
+        shortName: "Gemma 4",
+        category: "multimodal",
+        categoryLabel: "Multimodal & Embedding",
+        icon: "💎",
+        badgeClass: "badge-multimodal",
+        models: "google/gemma-4-E2B-it",
+        cFile: "src/models/model_gemma4.c",
+        isMultimodal: true,
+        overview: "Edge-optimized omni-modal transformer (Text + Vision + Audio) featuring 35 decoder layers with Per-Layer Embeddings (PLE, d=256), 20 KV-shared trailing layers with double-wide GeGLU MLPs, interleaved 512-token Sliding Window Attention (hd=256) and Global Attention (hd=512, 25% proportional RoPE), QK-RMSNorm, unit V-norm, and final logit softcapping (30.0).",
+        features: ["Per-Layer Embeddings (PLE)", "20 KV-Shared Layers", "Double-Wide Shared MLP", "SWA + Global Proportional RoPE", "ViT + Conformer Audio", "Logit Softcapping (30.0)"],
+        defaults: { seq: 4096, dim: 1536, layers: 35, heads: 8, kvHeads: 1, interDim: 6144, vocab: 262144 },
+        streams: [
+          {
+            id: "text_stream",
+            title: "💬 Text & PLE Stream (35-Layer Hybrid)",
+            badge: "Language Track",
+            badgeClass: "lane-text",
+            nodes: [
+              { name: "Token Input", stage: "stage-input", dims: "[S]", math: "token_id ∈ [0, 262144)", func: "miniai_bpe_encode()", simd: "BPE lookup", mem: "Tokens array", desc: "Tokenizes prompt & <|turn>chat turns into 262k Gemma 4 vocabulary IDs." },
+              { name: "Scaled Embed + PLE", stage: "stage-input", dims: "[S, 1536] + [S, 35, 256]", math: "E[id]·√1536 + PLE_tok + PLE_ctx", func: "gemma4_forward_internal()", simd: "GEMM + RMSNorm", mem: "PLE arena slice", desc: "Computes main hidden stream and per-layer 256-d conditioning vectors." }
+            ]
+          },
+          {
+            id: "vision_stream",
+            title: "📸 Vision Stream (16-Layer ViT)",
+            badge: "Vision Track",
+            badgeClass: "lane-vision",
+            nodes: [
+              { name: "Patch Embedder", stage: "stage-vision", dims: "[N_p, 768]", math: "Patch16(RGB) * W_patch + Pos2D", func: "miniai_embeddinggemma_encode_image_tokens()", simd: "Linear patch GEMM", mem: "Patch tokens", desc: "Extracts 16×16 patches with 2D spatial position embeddings." },
+              { name: "16-Layer ViT + Pool", stage: "stage-vision", dims: "[280, 1536]", math: "[BOI, EmbedVision(Pool3×3(ViT)), EOI]", func: "miniai_gemm()", simd: "AVX2/NEON FMA", mem: "280 soft tokens", desc: "Runs 16 ViT layers, pools 3×3 patches, and projects 768→1536." }
+            ]
+          },
+          {
+            id: "audio_stream",
+            title: "🎙️ Audio Stream (12-Layer Conformer)",
+            badge: "Audio Track",
+            badgeClass: "lane-audio",
+            nodes: [
+              { name: "HTK Log-Mel + Conv2D", stage: "stage-audio", dims: "[T_mel, 128] → [T_a, 1024]", math: "SubsampleConv2D(HTK_Mel(PCM))", func: "compute_gemma4_htk_log_mel()", simd: "Radix-2 FFT", mem: "Mel frames", desc: "16kHz PCM → 128-bin HTK log-mel → 2-stage Conv2D subsampling." },
+              { name: "12-Layer Conformer", stage: "stage-audio", dims: "[T_a, 1536]", math: "[BOA, EmbedAudio(Conformer), EOA]", func: "miniai_embeddinggemma_encode_audio_tokens()", simd: "Chunked RelAttn + LConv1D", mem: "Audio soft tokens", desc: "12 Conformer blocks + linear projection into 1536-d LM space." }
+            ]
+          }
+        ],
+        convergence: {
+          title: "💎 Gemma 4 Hybrid Decoder (15 Non-Shared + 20 KV-Shared) & Softcap",
+          desc: "Interleaves text, vision, and audio embeddings into the 35-layer PLE + Shared-KV decoder with 30.0 final logit softcapping.",
+          nodes: [
+            { name: "35-Layer Hybrid Decoder", stage: "stage-loop", dims: "[S, 1536]", math: "15×KV + 20×SharedKV + PLE + LayerScalar", func: "miniai_gemma4_prefill_embed()", simd: "AVX2/NEON Q4_0", mem: "15-layer KV cache", desc: "Runs prefill_embed over interleaved multimodal tokens, then autoregressive step()." },
+            { name: "Tied LM Head + Softcap", stage: "stage-head", dims: "[1, 262144]", math: "30 · tanh((RMSNorm(x) · W_head) / 30)", func: "miniai_gemm() + tanhf()", simd: "Vocab GEMV", mem: "Output logits", desc: "Projects 262k logits and samples next token." }
+          ]
+        },
+        codeSnippet: `// Forward step for Gemma 4 E2B-it (src/models/model_gemma4.c)
+bool miniai_gemma4_step(
+    miniai_model_t *model, int32_t token, int pos, float *out_logits
+) {
+    // Scaled embed_tokens + PLE (token-identity + context projection)
+    miniai_embedding_lookup(x, &token, wte, dt, 1, 1536);
+    miniai_vec_scale(x, sqrtf(1536.0f), 1536);
+    gemma4_compute_ple(model, token, x, ple_all); // [35, 256]
+
+    for (int l = 0; l < 35; ++l) {
+        int hd = is_sliding[l] ? 256 : 512;
+        miniai_rmsnorm(norm_x, x, in_norm_w, 1, 1536, eps, pool);
+        miniai_gemm(q, norm_x, qw, dt_q, NULL, 1, 8 * hd, 1536, pool);
+        miniai_rmsnorm(q, q, q_norm_w, 8, hd, eps, NULL);
+        gemma4_apply_rope(q, 8, hd, pos, theta, is_sliding[l] ? 1.0f : 0.25f);
+
+        if (!is_kv_shared[l]) {
+            // Non-shared layers (0..14): project K, V, apply k_norm + unit v_norm, store KV
+            gemma4_store_kv(model, ref_kv_layer[l], pos, k, v);
+        }
+        // Attention over ref_kv_layer[l] (sliding window=512 or full causal)
+        gemma4_attn_out(attn_out, q, k_cache, v_cache, pos, win_start);
+        // GeGLU MLP (6144 on 0..14, 12288 double-wide on 15..34) + PLE residual + layer_scalar
+    }
+    return gemma4_lm_head_softcap(out_logits, x, 30.0f);
+}`,
+        macroPipeline: [
+          { name: "Multimodal Input", stage: "stage-input", dims: "[S]", math: "Text ⊕ [BOI, Vis×280, EOI] ⊕ [BOA, Aud, EOA]", func: "miniai_embeddinggemma_encode_*_tokens()", simd: "ViT + HTK Conformer", mem: "Scratch arena", desc: "Interleaves BPE text tokens with projected ViT image patches and Conformer audio frames." },
+          { name: "Scaled Embed + PLE", stage: "stage-input", dims: "[1, 1536] + [35, 256]", math: "x = E[id]·√1536; PLE = (P_ctx + E_ple[id]·√256)/√2", func: "gemma4_forward_internal()", simd: "GEMM + RMSNorm", mem: "PLE arena slice", desc: "Computes main hidden stream and per-layer conditioning vectors for all 35 layers." },
+          { name: "35-Layer Hybrid Stack (15 Non-Shared + 20 KV-Shared)", isLoop: true, stage: "stage-loop", dims: "[1, 1536]", math: "4×SWA(hd=256) + 1×Global(hd=512) × 7", func: "miniai_gemma4_step()", simd: "AVX2/NEON Q4_0 GEMV", mem: "15-layer KV cache", desc: "Layers 0..14 maintain KV caches; layers 15..34 share KV from layers 13 (SWA) & 14 (Global) with 2× wide MLP." },
+          { name: "Final Norm + Softcap", stage: "stage-head", dims: "[1, 262144]", math: "30 · tanh((RMSNorm(x) · W_head) / 30)", func: "miniai_gemm() + tanhf()", simd: "Multi-threaded vocab GEMV", mem: "Output logits", desc: "Projects tied 262k vocabulary logits and applies tanh softcapping at 30.0." },
+          { name: "Top-P / Argmax", stage: "stage-output", dims: "[1]", math: "sample(Softmax(logits / T))", func: "miniai_sample_token()", simd: "Top-p cumulative filter", mem: "Output token ID", desc: "Samples next token with <eos> / <turn|> stop detection." }
+        ],
+        microSchematic: {
+          stage1Title: "Hybrid Attention Sub-Block (Shared KV & QK/Unit-V Norm)",
+          stage1Bypass: "Skip Connection Wire: x bypassed around Attention",
+          stage1Trunk: [
+            { name: "Pre-Attn RMSNorm", stage: "stage-norm", dims: "[1, 1536]", math: "norm(x) = (x / RMS(x)) * γ", func: "miniai_rmsnorm()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-attention RMS normalization." },
+            { name: "Q Proj + Q-RMSNorm", stage: "stage-attention", dims: "[8, 256|512]", math: "q = RMSNorm(norm(x) * W_q)", func: "miniai_gemm() + miniai_rmsnorm()", simd: "4-row unrolling", mem: "Q buffer", desc: "8 query heads (hd=256 sliding, hd=512 global) normalized per head." },
+            { name: "KV Proj / Shared Reuse", stage: "stage-cache", dims: "[1, 256|512]", math: "l < 15 ? Store(K_norm, V_unit) : Reuse(KV[13|14])", func: "unit_rmsnorm() + gemma4_apply_rope()", simd: "Proportional RoPE (25%)", mem: "15-layer KV cache", desc: "Non-shared layers compute & cache 1 KV head; layers 15..34 reuse layer 13 (SWA) or 14 (Global)." },
+            { name: "GQA Attention (8:1)", stage: "stage-attention", dims: "[1, 2048|4096]", math: "Softmax(Q * K^T) * V (scale=1.0)", func: "miniai_softmax()", simd: "8:1 GQA dot loop", mem: "Attention arena", desc: "Sliding window (W=512) or full causal attention with unit scaling." },
+            { name: "O Proj + Post-Attn Norm", stage: "stage-attention", dims: "[1, 1536]", math: "RMSNorm(attn_out * W_o)", func: "miniai_gemm() + miniai_rmsnorm()", simd: "Column split GEMV", mem: "Projection buffer", desc: "Projects back to 1536 and applies post-attention RMSNorm." }
+          ],
+          stage1Junction: { type: "add", label: "⊕", name: "Residual Add 1", math: "x' = x + proj", func: "miniai_vec_add()" },
+          stage2Title: "GeGLU Feed-Forward + PLE Conditioning Sub-Block",
+          stage2Bypass: "Skip Connection Wire: x' bypassed around GeGLU MLP + PLE",
+          stage2Trunk: [
+            { name: "Pre-FFN RMSNorm", stage: "stage-norm", dims: "[1, 1536]", math: "norm(x') = (x' / RMS(x')) * γ_{ffn}", func: "miniai_rmsnorm()", simd: "Vectorized RMSNorm", mem: "Arena slice", desc: "Pre-MLP RMS normalization." }
+          ],
+          stage2Fork: {
+            branchGate: { name: "Gate GEMM", stage: "stage-mlp", dims: "[1, 6144|12288]", math: "gate = norm * W_{gate}", func: "miniai_gemm()", simd: "4-row unrolling", mem: "Intermediate gate", desc: "6144 dims on layers 0..14; 12288 (double-wide) on KV-shared layers 15..34." },
+            branchSilu: { name: "GELU (tanh)", stage: "stage-mlp", dims: "[1, 6144|12288]", math: "gelu_tanh(gate)", func: "miniai_gelu()", simd: "Vectorized tanh GELU", mem: "In-place", desc: "PyTorch tanh-approximated GELU." },
+            branchUp:   { name: "Up GEMM", stage: "stage-mlp", dims: "[1, 6144|12288]", math: "up = norm * W_{up}", func: "miniai_gemm()", simd: "Quantized GEMM", mem: "Intermediate up", desc: "Up projection matching layer intermediate width." },
+            mulJunction:{ type: "mul", label: "⊗", name: "Elementwise Multiply", math: "geglu = gelu(gate) ⊙ up", func: "miniai_vec_mul()" },
+            downProj:   { name: "Down + PLE + Scalar", stage: "stage-mlp", dims: "[1, 1536]", math: "(x'' + PostNorm(W_p(gelu(W_g x'') ⊙ ple_l))) · s_l", func: "miniai_gemm() + miniai_vec_scale()", simd: "Quantized GEMM", mem: "PLE residual", desc: "Applies post-FFN norm, PLE gated residual injection (d=256), and layer_scalar." }
+          },
+          stage2Junction: { type: "add", label: "⊕", name: "Residual Add 2", math: "x'' = x' + down", func: "miniai_vec_add()" }
+        }
+      }
+    ];
+
+    // Presets for the Interactive Calculator
+    const PRESETS = {
+      smollm2_135m:  { seq: 2048, dim: 576, layers: 30, heads: 9, dtype: "Q8_0" },
+      llama_1b:      { seq: 2048, dim: 2048, layers: 16, heads: 32, dtype: "Q8_0" },
+      nanbeige_3b:   { seq: 4096, dim: 3072, layers: 22, heads: 48, dtype: "Q4_0" },
+      gemma4_e2b:    { seq: 4096, dim: 1536, layers: 35, heads: 8, dtype: "Q4_0" },
+      qwen3_2b:      { seq: 4096, dim: 2048, layers: 28, heads: 16, dtype: "Q4_0" },
+      lfm3_1_7b:     { seq: 8192, dim: 2048, layers: 24, heads: 16, dtype: "Q4_0" },
+      lfm2_5_8b:     { seq: 4096, dim: 2048, layers: 24, heads: 32, dtype: "Q4_0" },
+      qwen_05b:      { seq: 2048, dim: 896, layers: 24, heads: 14, dtype: "Q8_0" },
+      gpt2:          { seq: 1024, dim: 768, layers: 12, heads: 12, dtype: "Q8_0" },
+      whisper_tiny:  { seq: 448, dim: 384, layers: 4, heads: 6, dtype: "Q8_0" },
+      kokoro:        { seq: 512, dim: 512, layers: 8, heads: 8, dtype: "Q8_0" },
+      embeddinggemma_2: { seq: 2048, dim: 768, layers: 18, heads: 8, dtype: "Q8_0" }
+    };
+
+    // State Variables
+    let currentArch = ARCHITECTURES[0];
+    let selectedNode = null;
+    let currentViewMode = "macro"; // "macro", "micro", or "dual"
+    let activeNodesList = [];
+    let simInterval = null;
+    let simStepIdx = -1;
+    let currentDtype = "Q8_0";
+    let liveModelSet = new Set();
+
+    // DOM Elements
+    const gridEl = document.getElementById("arch-grid");
+    const flowEl = document.getElementById("pipeline-flow");
+    const searchEl = document.getElementById("arch-search");
+    const filterChipsEl = document.getElementById("filter-chips");
+    const matrixTbody = document.getElementById("matrix-tbody");
+    const viewToggleEl = document.getElementById("view-mode-toggle");
+    const btnModeDual = document.getElementById("btn-mode-dual");
+    const btnModeMacro = document.getElementById("btn-mode-macro");
+    const btnModeMicro = document.getElementById("btn-mode-micro");
+
+    // Init Page
+    function init() {
+      renderGrid("all", "");
+      renderMatrix();
+      selectArchitecture(ARCHITECTURES[0].id);
+      setupEventListeners();
+      checkServerStatus();
+    }
+
+    // Render Grid Cards (Compact & Zero Overlap)
+    function renderGrid(filterCat, searchTerm) {
+      gridEl.innerHTML = "";
+      const term = searchTerm.toLowerCase();
+
+      ARCHITECTURES.forEach(arch => {
+        const matchesCat = (filterCat === "all" || arch.category === filterCat);
+        const matchesSearch = !term ||
+          arch.name.toLowerCase().includes(term) ||
+          arch.models.toLowerCase().includes(term) ||
+          arch.cFile.toLowerCase().includes(term) ||
+          arch.features.some(f => f.toLowerCase().includes(term));
+
+        if (!matchesCat || !matchesSearch) return;
+
+        const isLive = liveModelSet.has(arch.id) || (arch.id === "llama" && liveModelSet.has("llama"));
+        const card = document.createElement("div");
+        card.className = `arch-card ${arch.id === currentArch.id ? "active" : ""} ${isLive ? "is-live" : ""}`;
+        card.id = `card-${arch.id}`;
+        card.onclick = () => selectArchitecture(arch.id);
+
+        card.innerHTML = `
+          <div class="arch-card-top">
+            <div class="arch-icon-group">
+              <span class="arch-icon">${arch.icon}</span>
+              <span class="arch-name">${arch.shortName}</span>
+            </div>
+            <div class="arch-badges-row">
+              ${isLive ? '<span class="live-pill"><span class="pulse-dot"></span> Active</span>' : ''}
+              <span class="arch-badge ${arch.badgeClass}">${arch.categoryLabel.split("&")[0].trim()}</span>
+            </div>
+          </div>
+          <div class="arch-models">${arch.models}</div>
+          <div class="arch-features">
+            ${arch.features.slice(0, 4).map(f => `<span class="feat-pill">${f}</span>`).join("")}
+          </div>
+        `;
+        gridEl.appendChild(card);
+      });
+    }
+
+    // Select Architecture
+    function selectArchitecture(archId) {
+      const found = ARCHITECTURES.find(a => a.id === archId);
+      if (!found) return;
+      currentArch = found;
+
+      // Update Active Card Styling
+      document.querySelectorAll(".arch-card").forEach(c => c.classList.remove("active"));
+      const activeCard = document.getElementById(`card-${archId}`);
+      if (activeCard) activeCard.classList.add("active");
+
+      // Update Header Info
+      document.getElementById("current-arch-title").innerHTML = `${currentArch.icon} ${currentArch.name}`;
+      document.getElementById("current-arch-sub").innerText = currentArch.overview;
+      document.getElementById("code-filename").innerText = currentArch.cFile;
+      document.getElementById("code-source-label").innerText = `Source file: ${currentArch.cFile}`;
+      document.getElementById("source-code-block").querySelector("code").innerText = currentArch.codeSnippet;
+
+      // Adjust Mode Switcher based on architecture type
+      const hasDual = !!(currentArch.isMultimodal && currentArch.streams);
+      const hasMicro = !!currentArch.microSchematic;
+      btnModeDual.style.display = hasDual ? "" : "none";
+      btnModeMacro.style.display = "";
+      btnModeMicro.style.display = hasMicro ? "" : "none";
+
+      btnModeMacro.innerHTML = hasDual ? "📋 Macro Pipeline" : "📐 Macro Flow";
+      currentViewMode = hasDual ? "dual" : "macro";
+
+      updateViewButtons();
+      resetSimulation();
+
+      // Render Visualizer for selected architecture & mode
+      renderCurrentView();
+
+      // Update Sliders to defaults
+      updateSlidersToArch(currentArch);
+
+      // Recalculate Memory
+      recalculateMemory();
+
+      // Highlight in Matrix Table
+      document.querySelectorAll("#matrix-tbody tr").forEach(tr => {
+        tr.classList.toggle("selected", tr.dataset.archId === archId);
+      });
+    }
+
+    function updateViewButtons() {
+      btnModeDual.classList.toggle("active", currentViewMode === "dual");
+      btnModeMacro.classList.toggle("active", currentViewMode === "macro");
+      btnModeMicro.classList.toggle("active", currentViewMode === "micro");
+    }
+
+    // Render Current View Dispatcher
+    function renderCurrentView() {
+      flowEl.innerHTML = "";
+      activeNodesList = [];
+
+      if (currentArch.isMultimodal && currentViewMode === "dual") {
+        renderDualStream(currentArch);
+      } else if (currentViewMode === "micro" && currentArch.microSchematic) {
+        renderMicroSchematic(currentArch);
+      } else {
+        renderMacroFlow(currentArch);
+      }
+
+      if (activeNodesList.length > 0) {
+        selectNode(activeNodesList[0], 0);
+      }
+    }
+
+    // 1. Render Macro Flow
+    function renderMacroFlow(arch) {
+      flowEl.className = "pipeline-flow";
+      const nodes = arch.macroPipeline || [];
+      activeNodesList = nodes;
+
+      nodes.forEach((node, idx) => {
+        const nodeEl = document.createElement("div");
+        nodeEl.className = `pipeline-node ${node.stage} ${node.isLoop ? 'macro-loop-node' : ''}`;
+        nodeEl.id = `node-${idx}`;
+        nodeEl.onclick = () => {
+          if (node.isLoop && arch.microSchematic) {
+            // Click to expand micro schematic!
+            currentViewMode = "micro";
+            updateViewButtons();
+            renderCurrentView();
+          } else {
+            selectNode(node, idx);
+          }
+        };
+
+        const stageLabel = node.stage.replace("stage-", "").toUpperCase();
+        nodeEl.innerHTML = `
+          <div class="node-header">
+            <span class="node-idx">#${idx + 1}</span>
+            <span class="node-stage-tag">${stageLabel}</span>
+          </div>
+          <div class="node-name">${node.name}</div>
+          <div class="node-dims">${node.dims}</div>
+          ${node.isLoop ? '<div class="macro-expand-badge">🔬 Click to Expand 2D Circuit</div>' : ''}
+        `;
+        flowEl.appendChild(nodeEl);
+
+        if (idx < nodes.length - 1) {
+          const arrow = document.createElement("div");
+          arrow.className = "pipeline-arrow";
+          arrow.innerText = "→";
+          flowEl.appendChild(arrow);
+        }
+      });
+    }
+
+    // 2. Render 2D Micro Schematic Circuit
+    function renderMicroSchematic(arch) {
+      flowEl.className = "micro-schematic-wrapper";
+      const sch = arch.microSchematic;
+      if (!sch) return;
+
+      const container = document.createElement("div");
+      container.className = "micro-schematic-container";
+
+      let globalNodeIdx = 0;
+
+      // Helper for creating circuit nodes
+      function createCircuitNode(node) {
+        const idx = globalNodeIdx++;
+        activeNodesList.push(node);
+        const el = document.createElement("div");
+        el.className = `pipeline-node ${node.stage}`;
+        el.id = `node-${idx}`;
+        el.onclick = () => selectNode(node, idx);
+        el.innerHTML = `
+          <div class="node-header">
+            <span class="node-idx">#${idx + 1}</span>
+            <span class="node-stage-tag">${node.stage.replace("stage-", "").toUpperCase()}</span>
+          </div>
+          <div class="node-name">${node.name}</div>
+          <div class="node-dims">${node.dims}</div>
+        `;
+        return el;
+      }
+
+      // Helper for junctions (Add / Mul)
+      function createJunctionNode(junc) {
+        const idx = globalNodeIdx++;
+        activeNodesList.push(junc);
+        const wrapper = document.createElement("div");
+        wrapper.style.display = "flex";
+        wrapper.style.alignItems = "center";
+        wrapper.style.gap = "0.35rem";
+
+        const juncEl = document.createElement("div");
+        juncEl.className = `circuit-junction ${junc.type === 'add' ? 'junction-add' : 'junction-mul'}`;
+        juncEl.id = `node-${idx}`;
+        juncEl.innerText = junc.label;
+        juncEl.title = junc.name;
+        juncEl.onclick = () => selectNode(junc, idx);
+
+        wrapper.appendChild(juncEl);
+        return wrapper;
+      }
+
+      // --- SECTION 1: Attention Sub-Block ---
+      const sec1 = document.createElement("div");
+      sec1.className = "circuit-stage";
+      sec1.innerHTML = `
+        <div class="circuit-stage-title">
+          <span>⚡</span> ${sch.stage1Title}
+        </div>
+        <div class="circuit-bypass-rail">
+          <div class="bypass-line"></div>
+          <span class="bypass-label">${sch.stage1Bypass}</span>
+        </div>
+      `;
+
+      const trunk1 = document.createElement("div");
+      trunk1.className = "circuit-trunk";
+      sch.stage1Trunk.forEach((item, i) => {
+        trunk1.appendChild(createCircuitNode(item));
+        if (i < sch.stage1Trunk.length - 1) {
+          const arr = document.createElement("span");
+          arr.className = "pipeline-arrow";
+          arr.innerText = "→";
+          trunk1.appendChild(arr);
+        }
+      });
+
+      // Add junction 1
+      const arr1 = document.createElement("span");
+      arr1.className = "pipeline-arrow";
+      arr1.innerText = "→";
+      trunk1.appendChild(arr1);
+      trunk1.appendChild(createJunctionNode(sch.stage1Junction));
+      sec1.appendChild(trunk1);
+      container.appendChild(sec1);
+
+      // --- SECTION 2: Feed-Forward / SwiGLU Sub-Block ---
+      const sec2 = document.createElement("div");
+      sec2.className = "circuit-stage";
+      sec2.innerHTML = `
+        <div class="circuit-stage-title">
+          <span>⚡</span> ${sch.stage2Title}
+        </div>
+        <div class="circuit-bypass-rail">
+          <div class="bypass-line"></div>
+          <span class="bypass-label">${sch.stage2Bypass}</span>
+        </div>
+      `;
+
+      const trunk2 = document.createElement("div");
+      trunk2.className = "circuit-trunk";
+
+      // Pre-norm
+      if (sch.stage2Trunk) {
+        sch.stage2Trunk.forEach((item, i) => {
+          trunk2.appendChild(createCircuitNode(item));
+          if (i < sch.stage2Trunk.length - 1) {
+            const arr = document.createElement("span");
+            arr.className = "pipeline-arrow";
+            arr.innerText = "→";
+            trunk2.appendChild(arr);
+          }
+        });
+      }
+
+      // SwiGLU Fork (if present, like in LLaMA)
+      if (sch.stage2Fork) {
+        const arrFork = document.createElement("span");
+        arrFork.className = "pipeline-arrow";
+        arrFork.innerText = "→";
+        trunk2.appendChild(arrFork);
+
+        const forkContainer = document.createElement("div");
+        forkContainer.className = "circuit-fork-container";
+
+        const branches = document.createElement("div");
+        branches.className = "fork-branches";
+
+        const gateRow = document.createElement("div");
+        gateRow.style.display = "flex";
+        gateRow.style.alignItems = "center";
+        gateRow.style.gap = "0.3rem";
+        gateRow.appendChild(createCircuitNode(sch.stage2Fork.branchGate));
+        const arrG = document.createElement("span");
+        arrG.className = "pipeline-arrow";
+        arrG.innerText = "→";
+        gateRow.appendChild(arrG);
+        gateRow.appendChild(createCircuitNode(sch.stage2Fork.branchSilu));
+        branches.appendChild(gateRow);
+
+        const upRow = document.createElement("div");
+        upRow.style.display = "flex";
+        upRow.style.alignItems = "center";
+        upRow.style.gap = "0.3rem";
+        upRow.appendChild(createCircuitNode(sch.stage2Fork.branchUp));
+        branches.appendChild(upRow);
+
+        forkContainer.appendChild(branches);
+
+        const arrMul = document.createElement("span");
+        arrMul.className = "pipeline-arrow";
+        arrMul.innerText = "→";
+        forkContainer.appendChild(arrMul);
+        forkContainer.appendChild(createJunctionNode(sch.stage2Fork.mulJunction));
+
+        const arrDown = document.createElement("span");
+        arrDown.className = "pipeline-arrow";
+        arrDown.innerText = "→";
+        forkContainer.appendChild(arrDown);
+        forkContainer.appendChild(createCircuitNode(sch.stage2Fork.downProj));
+
+        trunk2.appendChild(forkContainer);
+      }
+
+      // Add junction 2
+      const arr2 = document.createElement("span");
+      arr2.className = "pipeline-arrow";
+      arr2.innerText = "→";
+      trunk2.appendChild(arr2);
+      trunk2.appendChild(createJunctionNode(sch.stage2Junction));
+
+      sec2.appendChild(trunk2);
+      container.appendChild(sec2);
+
+      flowEl.appendChild(container);
+    }
+
+    // 3. Render Dual-Stream Multimodal Topology
+    function renderDualStream(arch) {
+      flowEl.className = "dual-stream-wrapper";
+      const wrapper = document.createElement("div");
+      wrapper.className = "dual-stream-wrapper";
+
+      let globalNodeIdx = 0;
+
+      const lanesGrid = document.createElement("div");
+      lanesGrid.className = "stream-lanes-grid";
+
+      arch.streams.forEach(stream => {
+        const lane = document.createElement("div");
+        lane.className = `stream-lane ${stream.badgeClass}`;
+        lane.innerHTML = `
+          <div class="lane-header">
+            <span>${stream.title}</span>
+            <span class="lane-badge ${stream.badgeClass}">${stream.badge}</span>
+          </div>
+        `;
+
+        const row = document.createElement("div");
+        row.className = "stream-nodes-row";
+
+        stream.nodes.forEach((node, idx) => {
+          const nodeIdx = globalNodeIdx++;
+          activeNodesList.push(node);
+
+          const el = document.createElement("div");
+          el.className = `pipeline-node ${node.stage}`;
+          el.id = `node-${nodeIdx}`;
+          el.onclick = () => selectNode(node, nodeIdx);
+          el.innerHTML = `
+            <div class="node-header">
+              <span class="node-idx">#${nodeIdx + 1}</span>
+              <span class="node-stage-tag">${node.stage.replace("stage-", "").toUpperCase()}</span>
+            </div>
+            <div class="node-name">${node.name}</div>
+            <div class="node-dims">${node.dims}</div>
+          `;
+          row.appendChild(el);
+
+          if (idx < stream.nodes.length - 1) {
+            const arr = document.createElement("span");
+            arr.className = "pipeline-arrow";
+            arr.innerText = "→";
+            row.appendChild(arr);
+          }
+        });
+
+        lane.appendChild(row);
+        lanesGrid.appendChild(lane);
+      });
+
+      wrapper.appendChild(lanesGrid);
+
+      // Convergence Hub
+      if (arch.convergence) {
+        const convSection = document.createElement("div");
+        convSection.className = "convergence-section";
+        convSection.innerHTML = `
+          <div class="convergence-arrow">▼</div>
+        `;
+
+        const hub = document.createElement("div");
+        hub.className = "convergence-hub";
+        hub.innerHTML = `
+          <div class="hub-title">
+            <span>⚡</span> ${arch.convergence.title}
+          </div>
+          <p style="font-size: 0.74rem; color: var(--muted); margin-bottom: 0.4rem;">
+            ${arch.convergence.desc}
+          </p>
+        `;
+
+        const convRow = document.createElement("div");
+        convRow.className = "stream-nodes-row";
+
+        arch.convergence.nodes.forEach((node, idx) => {
+          const nodeIdx = globalNodeIdx++;
+          activeNodesList.push(node);
+
+          const el = document.createElement("div");
+          el.className = `pipeline-node ${node.stage}`;
+          el.id = `node-${nodeIdx}`;
+          el.onclick = () => selectNode(node, nodeIdx);
+          el.innerHTML = `
+            <div class="node-header">
+              <span class="node-idx">#${nodeIdx + 1}</span>
+              <span class="node-stage-tag">${node.stage.replace("stage-", "").toUpperCase()}</span>
+            </div>
+            <div class="node-name">${node.name}</div>
+            <div class="node-dims">${node.dims}</div>
+          `;
+          convRow.appendChild(el);
+
+          if (idx < arch.convergence.nodes.length - 1) {
+            const arr = document.createElement("span");
+            arr.className = "pipeline-arrow";
+            arr.innerText = "→";
+            convRow.appendChild(arr);
+          }
+        });
+
+        hub.appendChild(convRow);
+        convSection.appendChild(hub);
+        wrapper.appendChild(convSection);
+      }
+
+      flowEl.appendChild(wrapper);
+    }
+
+    // Select Node in Active View
+    function selectNode(node, idx) {
+      selectedNode = node;
+
+      document.querySelectorAll(".pipeline-node, .circuit-junction").forEach(el => el.classList.remove("selected"));
+      const activeEl = document.getElementById(`node-${idx}`);
+      if (activeEl) activeEl.classList.add("selected");
+
+      const stageLabel = (node.stage || "OP").replace("stage-", "").toUpperCase();
+      document.getElementById("telem-stage").innerText = `#${idx + 1}: ${node.name} (${stageLabel})`;
+      document.getElementById("telem-kernel").innerText = node.func || "—";
+      document.getElementById("telem-dims").innerText = node.dims || "[1]";
+      document.getElementById("telem-arena").innerText = `${(idx * 256 + 128)} KB (Offset)`;
+
+      if (activeNodesList.length > 0) {
+        const pct = Math.round(((idx + 1) / activeNodesList.length) * 100);
+        document.getElementById("sim-progress-fill").style.width = `${pct}%`;
+      }
+
+      // Update Inspector Drawer
+      document.getElementById("insp-name").innerText = `${node.name} (${stageLabel})`;
+      document.getElementById("insp-c-badge").innerText = (node.func || "miniai_kernel").split("(")[0];
+      document.getElementById("insp-math").innerText = node.math || "x_out = kernel(x_in)";
+      document.getElementById("insp-func").innerText = node.func || "miniai_dispatch()";
+      document.getElementById("insp-simd").innerText = node.simd || "AVX2 & NEON";
+      document.getElementById("insp-memory").innerText = node.mem || "Pre-allocated aligned scratch buffer (zero malloc)";
+      document.getElementById("insp-layout").innerText = node.dims || "[1]";
+      document.getElementById("insp-desc").innerText = node.desc || "Executes forward transformation in pure C17.";
+    }
+
+    // Simulation Runner across active views
+    function stepSimulation() {
+      if (!activeNodesList || activeNodesList.length === 0) return;
+      simStepIdx++;
+      if (simStepIdx >= activeNodesList.length) {
+        simStepIdx = 0;
+      }
+      document.querySelectorAll(".pipeline-node, .circuit-junction").forEach((el, i) => {
+        el.classList.toggle("sim-active", i === simStepIdx);
+      });
+      selectNode(activeNodesList[simStepIdx], simStepIdx);
+      const activeEl = document.getElementById(`node-${simStepIdx}`);
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+      }
+    }
+
+    function playSimulation() {
+      const btn = document.getElementById("btn-sim-play");
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        btn.innerHTML = "▶ Simulate Pass";
+        btn.classList.remove("playing");
+      } else {
+        stepSimulation();
+        simInterval = setInterval(stepSimulation, 650);
+        btn.innerHTML = "⏸ Pause";
+        btn.classList.add("playing");
+      }
+    }
+
+    function resetSimulation() {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+      }
+      simStepIdx = -1;
+      document.querySelectorAll(".pipeline-node, .circuit-junction").forEach(el => el.classList.remove("sim-active"));
+      const btn = document.getElementById("btn-sim-play");
+      if (btn) {
+        btn.innerHTML = "▶ Simulate Pass";
+        btn.classList.remove("playing");
+      }
+      document.getElementById("sim-progress-fill").style.width = "0%";
+      if (activeNodesList.length > 0) {
+        selectNode(activeNodesList[0], 0);
+      }
+    }
+
+    // Memory Calculator
+    function updateSlidersToArch(arch) {
+      const d = arch.defaults;
+      document.getElementById("slider-seq").value = d.seq;
+      document.getElementById("val-slider-seq").innerText = d.seq.toLocaleString();
+      document.getElementById("slider-dim").value = d.dim;
+      document.getElementById("val-slider-dim").innerText = d.dim;
+      document.getElementById("slider-layers").value = d.layers;
+      document.getElementById("val-slider-layers").innerText = d.layers;
+      document.getElementById("slider-heads").value = d.heads;
+      document.getElementById("val-slider-heads").innerText = d.heads;
+    }
+
+    function applyPreset(p) {
+      document.getElementById("slider-seq").value = p.seq;
+      document.getElementById("val-slider-seq").innerText = p.seq.toLocaleString();
+      document.getElementById("slider-dim").value = p.dim;
+      document.getElementById("val-slider-dim").innerText = p.dim;
+      document.getElementById("slider-layers").value = p.layers;
+      document.getElementById("val-slider-layers").innerText = p.layers;
+      document.getElementById("slider-heads").value = p.heads;
+      document.getElementById("val-slider-heads").innerText = p.heads;
+      currentDtype = p.dtype;
+      document.querySelectorAll(".dtype-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.dtype === currentDtype);
+      });
+      recalculateMemory();
+    }
+
+    function recalculateMemory() {
+      const seq = parseInt(document.getElementById("slider-seq").value, 10);
+      const dim = parseInt(document.getElementById("slider-dim").value, 10);
+      const layers = parseInt(document.getElementById("slider-layers").value, 10);
+      const heads = parseInt(document.getElementById("slider-heads").value, 10);
+      const kvHeads = Math.max(1, Math.floor(heads / 3));
+
+      // Weights calculation estimate:
+      const totalParams = 12 * layers * dim * dim;
+      let bytesPerParam = 4.0;
+      if (currentDtype === "Q8_0") bytesPerParam = 1.125;
+      if (currentDtype === "Q4_0") bytesPerParam = 0.625;
+
+      const mmapBytes = totalParams * bytesPerParam;
+      const mmapMB = (mmapBytes / (1024 * 1024));
+
+      // KV Cache:
+      const headDim = Math.floor(dim / heads);
+      const kvBytesPerElem = (currentDtype === "Q4_0" ? 0.625 : (currentDtype === "Q8_0" ? 1.125 : 4.0));
+      const kvBytes = 2 * layers * seq * kvHeads * headDim * kvBytesPerElem;
+      const kvMB = (kvBytes / (1024 * 1024));
+
+      // Scratch Arena Peak:
+      const arenaMB = Math.max(4.0, (dim * 4 * 16 * 4 / (1024 * 1024) * 8));
+
+      // FLOPs per token:
+      const flopsM = Math.round((2 * totalParams) / 1000000);
+      const totalRAM = mmapMB + kvMB + arenaMB;
+
+      // Update values
+      document.getElementById("calc-mmap").innerText = `${mmapMB.toFixed(1)} MB`;
+      document.getElementById("calc-kv").innerText = `${kvMB.toFixed(1)} MB`;
+      document.getElementById("calc-arena").innerText = `${arenaMB.toFixed(1)} MB`;
+      document.getElementById("calc-flops").innerText = `${flopsM} MFLOPs`;
+      document.getElementById("mem-total-label").innerText = `Total: ${totalRAM.toFixed(1)} MB`;
+
+      // Update stacked bar
+      const pMmap = Math.max(4, Math.round((mmapMB / totalRAM) * 100));
+      const pKv = Math.max(2, Math.round((kvMB / totalRAM) * 100));
+      const pArena = Math.max(2, 100 - pMmap - pKv);
+
+      document.getElementById("bar-seg-mmap").style.width = `${pMmap}%`;
+      document.getElementById("bar-seg-kv").style.width = `${pKv}%`;
+      document.getElementById("bar-seg-arena").style.width = `${pArena}%`;
+    }
+
+    // Render Matrix Table
+    function renderMatrix() {
+      matrixTbody.innerHTML = "";
+      ARCHITECTURES.forEach(arch => {
+        const tr = document.createElement("tr");
+        tr.dataset.archId = arch.id;
+        tr.onclick = () => selectArchitecture(arch.id);
+        tr.innerHTML = `
+          <td><strong>${arch.icon} ${arch.shortName}</strong></td>
+          <td><span class="arch-badge ${arch.badgeClass}">${arch.categoryLabel}</span></td>
+          <td style="font-family: var(--font-mono); color: var(--muted);">${arch.models}</td>
+          <td>${arch.features[0] || "—"}</td>
+          <td>${arch.features[3] || "LayerNorm"}</td>
+          <td>${arch.features[1] || "Self-Attn"}</td>
+          <td>${arch.features[2] || "MLP"}</td>
+          <td style="font-family: var(--font-mono); color: #a78bfa;">${arch.cFile}</td>
+        `;
+        matrixTbody.appendChild(tr);
+      });
+    }
+
+    // Setup Event Listeners
+    function setupEventListeners() {
+      // Search
+      searchEl.addEventListener("input", (e) => {
+        const activeChip = document.querySelector(".chip.active");
+        const cat = activeChip ? activeChip.dataset.filter : "all";
+        renderGrid(cat, e.target.value);
+      });
+
+      // Filter Chips
+      filterChipsEl.addEventListener("click", (e) => {
+        const chip = e.target.closest(".chip");
+        if (!chip) return;
+        document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        renderGrid(chip.dataset.filter, searchEl.value);
+      });
+
+      // View Mode Toggle (Dual-Stream vs Macro vs Micro)
+      btnModeDual.onclick = () => {
+        currentViewMode = "dual";
+        updateViewButtons();
+        resetSimulation();
+        renderCurrentView();
+      };
+
+      btnModeMacro.onclick = () => {
+        currentViewMode = "macro";
+        updateViewButtons();
+        resetSimulation();
+        renderCurrentView();
+      };
+
+      btnModeMicro.onclick = () => {
+        currentViewMode = "micro";
+        updateViewButtons();
+        resetSimulation();
+        renderCurrentView();
+      };
+
+      // Sim Controls
+      document.getElementById("btn-sim-play").onclick = playSimulation;
+      document.getElementById("btn-sim-step").onclick = stepSimulation;
+      document.getElementById("btn-sim-reset").onclick = resetSimulation;
+
+      // Presets
+      document.getElementById("presets-row").addEventListener("click", (e) => {
+        const btn = e.target.closest(".preset-btn");
+        if (!btn) return;
+        document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = PRESETS[btn.dataset.preset];
+        if (p) applyPreset(p);
+      });
+
+      // Sliders
+      const sliders = [
+        { id: "slider-seq", valId: "val-slider-seq", format: v => parseInt(v, 10).toLocaleString() },
+        { id: "slider-dim", valId: "val-slider-dim", format: v => v },
+        { id: "slider-layers", valId: "val-slider-layers", format: v => v },
+        { id: "slider-heads", valId: "val-slider-heads", format: v => v }
+      ];
+
+      sliders.forEach(s => {
+        const el = document.getElementById(s.id);
+        const valEl = document.getElementById(s.valId);
+        el.addEventListener("input", () => {
+          valEl.innerText = s.format(el.value);
+          document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+          recalculateMemory();
+        });
+      });
+
+      // Dtype Selector
+      document.getElementById("dtype-selector").addEventListener("click", (e) => {
+        const btn = e.target.closest(".dtype-btn");
+        if (!btn) return;
+        document.querySelectorAll(".dtype-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentDtype = btn.dataset.dtype;
+        recalculateMemory();
+      });
+    }
+
+    // Copy Source Code
+    window.copySourceCode = function() {
+      const code = document.getElementById("source-code-block").innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.querySelector(".btn-copy");
+        btn.innerText = "Copied!";
+        setTimeout(() => { btn.innerText = "Copy Code"; }, 1500);
+      });
+    };
+
+    // Live Server Status Polling
+    function checkServerStatus() {
+      fetch("/health")
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.status === "ok") {
+            const dot = document.getElementById("server-status-dot");
+            const text = document.getElementById("server-status-text");
+            dot.style.background = "var(--green)";
+            dot.style.boxShadow = "0 0 8px var(--green)";
+            const count = data.models ? data.models.length : 0;
+            text.innerText = `Engine Online (${count} models loaded)`;
+
+            liveModelSet.clear();
+            if (data.models) {
+              data.models.forEach(m => {
+                liveModelSet.add(m.arch);
+                if (m.arch === "llama" || m.arch === "smollm2") liveModelSet.add("llama");
+                if (m.arch === "qwen3" || m.arch === "qwen3.5") liveModelSet.add("qwen3");
+                if (m.arch === "lfm3") liveModelSet.add("lfm3");
+                if (m.arch === "lfm2_moe") liveModelSet.add("lfm2_moe");
+                if (m.arch === "nanbeige") liveModelSet.add("nanbeige");
+                if (m.arch === "gemma4") liveModelSet.add("gemma4");
+              });
+            }
+            const activeChip = document.querySelector(".chip.active");
+            const cat = activeChip ? activeChip.dataset.filter : "all";
+            renderGrid(cat, searchEl.value);
+          }
+        })
+        .catch(() => {
+          const dot = document.getElementById("server-status-dot");
+          const text = document.getElementById("server-status-text");
+          if (dot && text) {
+            dot.style.background = "var(--yellow)";
+            dot.style.boxShadow = "none";
+            text.innerText = "Standalone Preview Mode";
+          }
+        });
+    }
+
+    // Launch
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>

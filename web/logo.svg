@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#252446;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#16172d;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#a29bfe;stop-opacity:0.9" />
+      <stop offset="50%" style="stop-color:#6C63FF;stop-opacity:0.6" />
+      <stop offset="100%" style="stop-color:#4834d4;stop-opacity:0.35" />
+    </linearGradient>
+    <linearGradient id="muGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFFFFF;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#D0CCFF;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="streakGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#6C63FF;stop-opacity:0" />
+      <stop offset="100%" style="stop-color:#7c73ff;stop-opacity:1" />
+    </linearGradient>
+    <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle with elevated depth -->
+  <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#bgGrad)" />
+  <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#rimGrad)" stroke-width="3" />
+
+  <!-- Speed streaks behind mu (left side, suggesting forward motion) -->
+  <g filter="url(#softGlow)">
+    <rect x="18" y="78" width="42" height="3.5" rx="1.75" fill="url(#streakGrad)" />
+    <rect x="12" y="96" width="54" height="3.5" rx="1.75" fill="url(#streakGrad)" opacity="0.9" />
+    <rect x="22" y="114" width="38" height="3.5" rx="1.75" fill="url(#streakGrad)" opacity="0.75" />
+  </g>
+
+  <!-- Mu symbol (μ) — main focus, centered -->
+  <text x="100" y="148" font-family="Georgia, 'Times New Roman', serif" font-size="150"
+        font-weight="bold" fill="url(#muGrad)" text-anchor="middle">μ</text>
+</svg>

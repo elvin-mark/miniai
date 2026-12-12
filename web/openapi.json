@@ -1,0 +1,790 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "miniai API",
+    "description": "OpenAI-compatible inference engine implemented in zero-dependency pure C17.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Local server"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health and system status",
+        "description": "Returns engine status, memory utilization (model bytes, arena peak, host RSS), and currently loaded models.",
+        "responses": {
+          "200": {
+            "description": "Server health status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "engine": { "type": "string", "example": "miniai" },
+                    "version": { "type": "string", "example": "1.0" },
+                    "memory": {
+                      "type": "object",
+                      "properties": {
+                        "model_bytes": { "type": "integer" },
+                        "arena_capacity_bytes": { "type": "integer" },
+                        "arena_peak_bytes": { "type": "integer" },
+                        "host_rss_bytes": { "type": "integer" }
+                      }
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "arch": { "type": "string" },
+                          "size_bytes": { "type": "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "summary": "List loaded models",
+        "description": "OpenAI-compatible model list endpoint.",
+        "responses": {
+          "200": {
+            "description": "List of active models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": { "type": "string", "example": "list" },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "object": { "type": "string", "example": "model" },
+                          "created": { "type": "integer" },
+                          "owned_by": { "type": "string", "example": "miniai" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/available": {
+      "get": {
+        "summary": "List downloadable models",
+        "description": "Returns catalog of pre-configured models available for on-demand download from Hugging Face.",
+        "responses": {
+          "200": {
+            "description": "Available model catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "filename": { "type": "string" },
+                          "arch": { "type": "string" },
+                          "task": { "type": "string" },
+                          "description": { "type": "string" },
+                          "size_bytes": { "type": "integer" },
+                          "size_human": { "type": "string" },
+                          "loaded": { "type": "boolean" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/download": {
+      "post": {
+        "summary": "Download and hot-load a model",
+        "description": "Downloads a model from Hugging Face and hot-loads it into the running server. Streams progress events via Server-Sent Events (SSE).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": { "type": "string", "description": "Model ID to download", "example": "smollm2" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE stream of download progress",
+            "content": {
+              "text/event-stream": {
+                "schema": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "summary": "Chat completions",
+        "description": "OpenAI-compatible chat completion endpoint supporting SmolLM2, LLaMA, Qwen, LFM, Nanbeige, Gemma 4, and GPT architectures with streaming SSE support.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["messages"],
+                "properties": {
+                  "model": { "type": "string", "example": "smollm2_135m_instruct_q8_0" },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["role", "content"],
+                      "properties": {
+                        "role": { "type": "string", "enum": ["system", "user", "assistant"] },
+                        "content": { "type": "string" }
+                      }
+                    }
+                  },
+                  "max_tokens": { "type": "integer", "default": 256 },
+                  "temperature": { "type": "number", "default": 0.7 },
+                  "top_p": { "type": "number", "default": 0.9 },
+                  "stream": { "type": "boolean", "default": false },
+                  "repetition_penalty": { "type": "number", "default": 1.1 },
+                  "reasoning_effort": {
+                    "type": "string",
+                    "enum": ["none", "low", "medium", "high"],
+                    "description": "Constrains effort on reasoning for models supporting thinking tokens (e.g. Qwen3.5, LFM3).",
+                    "default": "medium"
+                  },
+                  "max_reasoning_tokens": {
+                    "type": "integer",
+                    "description": "Optional explicit budget for reasoning tokens.",
+                    "example": 256
+                  },
+                  "enable_thinking": {
+                    "type": "boolean",
+                    "description": "Legacy toggle to enable or disable reasoning thoughts in output.",
+                    "default": true
+                  },
+                  "stop": {
+                    "oneOf": [
+                      { "type": "string" },
+                      { "type": "array", "items": { "type": "string" } }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chat completion response or SSE stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string" },
+                    "object": { "type": "string", "example": "chat.completion" },
+                    "created": { "type": "integer" },
+                    "model": { "type": "string" },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": { "type": "integer" },
+                          "message": {
+                            "type": "object",
+                            "properties": {
+                              "role": { "type": "string", "example": "assistant" },
+                              "content": { "type": "string" }
+                            }
+                          },
+                          "finish_reason": { "type": "string", "example": "stop" }
+                        }
+                      }
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "prompt_tokens": { "type": "integer" },
+                        "completion_tokens": { "type": "integer" },
+                        "total_tokens": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              },
+              "text/event-stream": {
+                "schema": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/completions": {
+      "post": {
+        "summary": "Text completions",
+        "description": "Autoregressive prompt completions.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["prompt"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "prompt": { "type": "string" },
+                  "max_tokens": { "type": "integer", "default": 128 },
+                  "temperature": { "type": "number", "default": 0.7 },
+                  "top_p": { "type": "number", "default": 0.9 },
+                  "stream": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Text completion result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string" },
+                    "object": { "type": "string", "example": "text_completion" },
+                    "created": { "type": "integer" },
+                    "model": { "type": "string" },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": { "type": "string" },
+                          "index": { "type": "integer" },
+                          "finish_reason": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/fim/completions": {
+      "post": {
+        "summary": "Fill-In-the-Middle (FIM) code completion",
+        "description": "Code completion with prompt prefix and suffix support.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": { "type": "string" },
+                  "prompt": { "type": "string" },
+                  "prefix": { "type": "string" },
+                  "suffix": { "type": "string" },
+                  "max_tokens": { "type": "integer", "default": 64 },
+                  "temperature": { "type": "number", "default": 0.2 },
+                  "stream": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "FIM completion response"
+          }
+        }
+      }
+    },
+    "/v1/translate": {
+      "post": {
+        "summary": "Multilingual text translation",
+        "description": "Translates text across 100+ languages using a dedicated translation model (e.g. Hy-MT3-1.8B) or any loaded generative LLM. Supports both synchronous JSON responses and Server-Sent Events (SSE) token streaming.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "Optional model ID. When omitted, prefers a loaded translation model (MINIAI_CAP_TRANSLATE) or falls back to a compatible generative LLM."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Source text to translate."
+                  },
+                  "source_lang": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Source language name (e.g. 'English', 'Japanese') or 'auto' for automatic detection."
+                  },
+                  "target_lang": {
+                    "type": "string",
+                    "default": "English",
+                    "description": "Target language name (e.g. 'Japanese', 'Spanish', 'French')."
+                  },
+                  "max_tokens": {
+                    "type": "integer",
+                    "default": 512,
+                    "description": "Maximum number of tokens to generate."
+                  },
+                  "temperature": {
+                    "type": "number",
+                    "default": 0.3,
+                    "description": "Sampling temperature."
+                  },
+                  "top_p": {
+                    "type": "number",
+                    "default": 0.9,
+                    "description": "Nucleus sampling probability."
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "default": 20,
+                    "description": "Top-K sampling cutoff."
+                  },
+                  "repetition_penalty": {
+                    "type": "number",
+                    "default": 1.05,
+                    "description": "Repetition penalty factor."
+                  },
+                  "stream": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "If true, streams OpenAI-compatible chat.completion.chunk SSE events terminated by data: [DONE]."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Translation response (JSON or SSE stream when stream=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "example": "tr-67a1b2c3" },
+                    "object": { "type": "string", "example": "translation" },
+                    "created": { "type": "integer" },
+                    "model": { "type": "string" },
+                    "source_lang": { "type": "string", "example": "English" },
+                    "target_lang": { "type": "string", "example": "Japanese" },
+                    "translation": { "type": "string" },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "prompt_tokens": { "type": "integer" },
+                        "completion_tokens": { "type": "integer" },
+                        "total_tokens": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "SSE stream of chat.completion.chunk JSON objects ending with data: [DONE]"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, missing required 'text' field, or no compatible translation/generative model available"
+          }
+        }
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "summary": "Text embeddings",
+        "description": "Computes normalized dense embeddings using BERT, MiniLM, or ModernBERT.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["input"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "input": {
+                    "oneOf": [
+                      { "type": "string" },
+                      { "type": "array", "items": { "type": "string" } }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Embedding vectors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": { "type": "string", "example": "list" },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "object": { "type": "string", "example": "embedding" },
+                          "index": { "type": "integer" },
+                          "embedding": {
+                            "type": "array",
+                            "items": { "type": "number" }
+                          }
+                        }
+                      }
+                    },
+                    "model": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/qa": {
+      "post": {
+        "summary": "Extractive question answering",
+        "description": "Extracts exact answer spans from a context passage using DistilBERT-SQuAD.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["context", "question"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "context": { "type": "string" },
+                  "question": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extracted answer span",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": { "type": "string" },
+                    "score": { "type": "number" },
+                    "start": { "type": "integer" },
+                    "end": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/decide": {
+      "post": {
+        "summary": "System-1 Decision Transformer scoring",
+        "description": "Evaluates candidate actions using Laya Decision Transformer and returns calibrated choice probabilities, expected action scores, and escalation decisions.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["question", "options"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "question": { "type": "string" },
+                  "options": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "state": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision analysis output"
+          }
+        }
+      }
+    },
+    "/v1/audio/transcriptions": {
+      "post": {
+        "summary": "Speech-to-text audio transcription",
+        "description": "Transcribes 16kHz WAV audio using Whisper. Supports multipart form data or raw audio binary.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "model": { "type": "string" }
+                }
+              }
+            },
+            "audio/wav": {
+              "schema": { "type": "string", "format": "binary" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transcription text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audio/speech": {
+      "post": {
+        "summary": "Text-to-speech audio synthesis",
+        "description": "Synthesizes natural speech using Kokoro-82M and returns a 24kHz RIFF WAV audio file.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["input"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "input": { "type": "string" },
+                  "voice": { "type": "string", "default": "af_bella" },
+                  "speed": { "type": "number", "default": 1.0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthesized WAV audio",
+            "content": {
+              "audio/wav": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/vision/detections": {
+      "post": {
+        "summary": "Vision object detection",
+        "description": "Detects bounding boxes and COCO classes using YOLOS. Accepts multipart form or binary image.",
+        "parameters": [
+          {
+            "name": "threshold",
+            "in": "query",
+            "schema": { "type": "number", "default": 0.8 },
+            "description": "Confidence threshold"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                }
+              }
+            },
+            "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+            "image/png": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Detected bounding boxes and labels"
+          }
+        }
+      }
+    },
+    "/v1/vision/classifications": {
+      "post": {
+        "summary": "Image classification",
+        "description": "Classifies an image across 1,000 ImageNet categories using ViT.",
+        "responses": {
+          "200": { "description": "Classification predictions" }
+        }
+      }
+    },
+    "/v1/vision/zero-shot": {
+      "post": {
+        "summary": "Zero-shot image classification",
+        "description": "Classifies image against arbitrary candidate text labels using TinyCLIP.",
+        "responses": {
+          "200": { "description": "Zero-shot similarity scores" }
+        }
+      }
+    },
+    "/v1/images/embeddings": {
+      "post": {
+        "summary": "Multimodal image embeddings",
+        "description": "Extracts an image embedding using EmbeddingGemma (768-dim) when available, otherwise TinyCLIP (256-dim). Accepts multipart/form-data (file, model, encoding_format) or a raw image request body. Alias: /v1/vision/embeddings.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "model": { "type": "string" },
+                  "encoding_format": { "type": "string", "enum": ["float", "base64"], "default": "float" }
+                },
+                "required": ["file"]
+              }
+            },
+            "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+            "image/png": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "Embedding vector" },
+          "400": { "description": "No TinyCLIP or EmbeddingGemma model loaded or invalid request" },
+          "500": { "description": "Image embedding extraction failed" }
+        }
+      }
+    },
+    "/v1/vision/embeddings": {
+      "post": {
+        "summary": "Multimodal image embeddings (alias)",
+        "description": "Alias of /v1/images/embeddings.",
+        "responses": {
+          "200": { "description": "Embedding vector" }
+        }
+      }
+    },
+    "/v1/audio/embeddings": {
+      "post": {
+        "summary": "Multimodal audio embeddings",
+        "description": "Extracts a 768-dim audio embedding from a WAV file using EmbeddingGemma. Accepts multipart/form-data (file, model, encoding_format) or a raw WAV request body.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "format": "binary" },
+                  "model": { "type": "string" },
+                  "encoding_format": { "type": "string", "enum": ["float", "base64"], "default": "float" }
+                },
+                "required": ["file"]
+              }
+            },
+            "audio/wav": {
+              "schema": { "type": "string", "format": "binary" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Embedding vector" },
+          "400": { "description": "No EmbeddingGemma model loaded or invalid request" },
+          "500": { "description": "Audio embedding extraction failed" }
+        }
+      }
+    },
+    "/v1/vlm/generate": {
+      "post": {
+        "summary": "Multimodal vision-language generation",
+        "description": "Generates descriptive text from an image and prompt using SmolVLM.",
+        "responses": {
+          "200": { "description": "VLM generated response" }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "OpenAPI specification",
+        "description": "Returns this OpenAPI 3.0.3 specification document.",
+        "responses": {
+          "200": {
+            "description": "OpenAPI document",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    }
+  }
+}

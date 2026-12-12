@@ -1,0 +1,10 @@
+/target/
+
+*.wav
+*.log
+.DS_Store
+__pycache__/
+*.pyc
+*.miniai
+models/*
+!models/.gitkeep

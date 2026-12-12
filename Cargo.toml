@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/miniai",
+    "crates/miniai-cli",
+    "crates/miniai-server",
+    "crates/miniai-ffi",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"
+
+[profile.bench]
+inherits = "release"

@@ -1,0 +1,266 @@
+use crate::arena::{AlignedBuffer, AlignedF32};
+use crate::error::{Error, Result};
+use crate::format::{DType, MINIAI_ALIGNMENT, MINIAI_BLOCK_SIZE};
+use crate::kernels::quant::{
+    dequantize_row_q4_0, dequantize_row_q8_0, quantize_row_q4_0, quantize_row_q8_0,
+};
+use crate::model_file::ModelFile;
+use crate::tensor::{BlockQ4_0, BlockQ8_0, Weight};
+
+pub fn resolve_weight<'a>(file: &'a ModelFile, name: &str) -> Option<Weight<'a>> {
+    if let Some(w) = file.tensor(name) {
+        return Some(w);
+    }
+    for prefix in [
+        "model.",
+        "text_model.",
+        "language_model.model.",
+        "language_model.",
+        "transformer.",
+    ] {
+        let mut full = String::with_capacity(prefix.len() + name.len());
+        full.push_str(prefix);
+        full.push_str(name);
+        if let Some(w) = file.tensor(&full) {
+            return Some(w);
+        }
+    }
+    None
+}
+
+pub fn resolve_f32<'a>(file: &'a ModelFile, name: &str) -> Result<Option<&'a [f32]>> {
+    match resolve_weight(file, name) {
+        Some(w) => Ok(Some(w.as_f32()?)),
+        None => Ok(None),
+    }
+}
+
+pub fn embedding_lookup(out: &mut [f32], tokens: &[u32], table: Weight<'_>, hidden_dim: usize) {
+    for (s, &id) in tokens.iter().enumerate() {
+        let idx = id as usize;
+        let dst = &mut out[s * hidden_dim..(s + 1) * hidden_dim];
+        match table.dtype {
+            DType::F32 => {
+                if let Ok(src) = table.as_f32() {
+                    dst.copy_from_slice(&src[idx * hidden_dim..(idx + 1) * hidden_dim]);
+                }
+            }
+            DType::Q8_0 => {
+                if let Ok(src) = table.as_q8_0() {
+                    let nb = hidden_dim / MINIAI_BLOCK_SIZE;
+                    dequantize_row_q8_0(&src[idx * nb..(idx + 1) * nb], dst);
+                }
+            }
+            DType::Q4_0 => {
+                if let Ok(src) = table.as_q4_0() {
+                    let nb = hidden_dim / MINIAI_BLOCK_SIZE;
+                    dequantize_row_q4_0(&src[idx * nb..(idx + 1) * nb], dst);
+                }
+            }
+            DType::I32 => {}
+        }
+    }
+}
+
+#[inline]
+pub fn vec_add(out: &mut [f32], a: &[f32], b: &[f32]) {
+    for ((o, &av), &bv) in out.iter_mut().zip(a.iter()).zip(b.iter()) {
+        *o = av + bv;
+    }
+}
+
+#[inline]
+pub fn vec_add_inplace(a: &mut [f32], b: &[f32]) {
+    for (av, &bv) in a.iter_mut().zip(b.iter()) {
+        *av += bv;
+    }
+}
+
+pub fn rope_partial(
+    x: &mut [f32],
+    num_heads: usize,
+    head_dim: usize,
+    pos: usize,
+    theta: f32,
+    partial_rotary_factor: f32,
+) {
+    if head_dim == 0 || num_heads == 0 {
+        return;
+    }
+    let half_dim = head_dim / 2;
+    let rope_angles = if partial_rotary_factor >= 1.0 {
+        half_dim
+    } else {
+        ((partial_rotary_factor * head_dim as f32) as usize / 2).min(half_dim)
+    };
+    if rope_angles == 0 {
+        return;
+    }
+
+    let mut cos_buf = [0.0f32; 512];
+    let mut sin_buf = [0.0f32; 512];
+    let mut heap_cos = Vec::new();
+    let mut heap_sin = Vec::new();
+    let (cos_tab, sin_tab): (&mut [f32], &mut [f32]) = if rope_angles <= 512 {
+        (&mut cos_buf[..rope_angles], &mut sin_buf[..rope_angles])
+    } else {
+        heap_cos.resize(rope_angles, 0.0);
+        heap_sin.resize(rope_angles, 0.0);
+        (&mut heap_cos, &mut heap_sin)
+    };
+
+    let pos_f = pos as f32;
+    let hd_f = head_dim as f32;
+    for i in 0..rope_angles {
+        let freq = 1.0 / theta.powf((2 * i) as f32 / hd_f);
+        let angle = pos_f * freq;
+        cos_tab[i] = angle.cos();
+        sin_tab[i] = angle.sin();
+    }
+
+    for h in 0..num_heads {
+        let xh = &mut x[h * head_dim..(h + 1) * head_dim];
+        for i in 0..rope_angles {
+            let x0 = xh[i];
+            let x1 = xh[i + half_dim];
+            let c = cos_tab[i];
+            let s = sin_tab[i];
+            xh[i] = x0 * c - x1 * s;
+            xh[i + half_dim] = x0 * s + x1 * c;
+        }
+    }
+}
+
+pub fn rope(x: &mut [f32], num_heads: usize, head_dim: usize, pos: usize, theta: f32) {
+    rope_partial(x, num_heads, head_dim, pos, theta, 1.0);
+}
+
+pub struct KvCache {
+    pub dtype: DType,
+    pub num_layers: usize,
+    pub max_seq_len: usize,
+    pub kv_dim: usize,
+    pub layer_bytes: usize,
+    pub step_bytes: usize,
+    pub k: AlignedBuffer,
+    pub v: AlignedBuffer,
+    pub current_pos: usize,
+}
+
+impl KvCache {
+    pub fn new(
+        mut dtype: DType,
+        num_layers: usize,
+        max_seq_len: usize,
+        kv_dim: usize,
+    ) -> Result<Self> {
+        if dtype != DType::F32 && !kv_dim.is_multiple_of(MINIAI_BLOCK_SIZE) {
+            dtype = DType::F32;
+        }
+        let step_bytes = match dtype {
+            DType::Q4_0 => (kv_dim / MINIAI_BLOCK_SIZE) * std::mem::size_of::<BlockQ4_0>(),
+            DType::Q8_0 => (kv_dim / MINIAI_BLOCK_SIZE) * std::mem::size_of::<BlockQ8_0>(),
+            _ => kv_dim * std::mem::size_of::<f32>(),
+        };
+        let layer_bytes = max_seq_len
+            .checked_mul(step_bytes)
+            .ok_or_else(|| Error::OutOfMemory("KV layer size overflow".into()))?;
+        let total_bytes = num_layers
+            .checked_mul(layer_bytes)
+            .ok_or_else(|| Error::OutOfMemory("KV cache size overflow".into()))?
+            .max(MINIAI_ALIGNMENT);
+
+        let k = AlignedBuffer::new_zeroed(total_bytes, MINIAI_ALIGNMENT)?;
+        let v = AlignedBuffer::new_zeroed(total_bytes, MINIAI_ALIGNMENT)?;
+        Ok(Self {
+            dtype,
+            num_layers,
+            max_seq_len,
+            kv_dim,
+            layer_bytes,
+            step_bytes,
+            k,
+            v,
+            current_pos: 0,
+        })
+    }
+
+    pub fn reset(&mut self) {
+        self.current_pos = 0;
+    }
+
+    pub fn layer_slices(&self, layer: usize) -> (&[u8], &[u8]) {
+        let start = layer * self.layer_bytes;
+        let end = start + self.layer_bytes;
+        (
+            &self.k.as_slice()[start..end],
+            &self.v.as_slice()[start..end],
+        )
+    }
+
+    pub fn write_step(&mut self, layer: usize, pos: usize, k_row: &[f32], v_row: &[f32]) {
+        let base = layer * self.layer_bytes + pos * self.step_bytes;
+        let k_dst = &mut self.k.as_mut_slice()[base..base + self.step_bytes];
+        let v_dst = &mut self.v.as_mut_slice()[base..base + self.step_bytes];
+        match self.dtype {
+            DType::Q4_0 => {
+                let nb = self.kv_dim / MINIAI_BLOCK_SIZE;
+                // SAFETY: `k_dst`/`v_dst` are 64-byte aligned and sized for `nb` BlockQ4_0s.
+                unsafe {
+                    quantize_row_q4_0(
+                        k_row,
+                        std::slice::from_raw_parts_mut(k_dst.as_mut_ptr().cast::<BlockQ4_0>(), nb),
+                    );
+                    quantize_row_q4_0(
+                        v_row,
+                        std::slice::from_raw_parts_mut(v_dst.as_mut_ptr().cast::<BlockQ4_0>(), nb),
+                    );
+                }
+            }
+            DType::Q8_0 => {
+                let nb = self.kv_dim / MINIAI_BLOCK_SIZE;
+                unsafe {
+                    quantize_row_q8_0(
+                        k_row,
+                        std::slice::from_raw_parts_mut(k_dst.as_mut_ptr().cast::<BlockQ8_0>(), nb),
+                    );
+                    quantize_row_q8_0(
+                        v_row,
+                        std::slice::from_raw_parts_mut(v_dst.as_mut_ptr().cast::<BlockQ8_0>(), nb),
+                    );
+                }
+            }
+            _ => {
+                // SAFETY: `k_row`/`v_row` have `kv_dim` f32s; `k_dst`/`v_dst` have `kv_dim * 4` bytes.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        k_row.as_ptr().cast::<u8>(),
+                        k_dst.as_mut_ptr(),
+                        self.kv_dim * 4,
+                    );
+                    std::ptr::copy_nonoverlapping(
+                        v_row.as_ptr().cast::<u8>(),
+                        v_dst.as_mut_ptr(),
+                        self.kv_dim * 4,
+                    );
+                }
+            }
+        }
+    }
+}
+
+pub fn dump_logits_if_requested(logits: &[f32]) {
+    if let Ok(path) = std::env::var("MINIAI_DUMP_LOGITS")
+        && !path.is_empty()
+    {
+        let mut bytes = Vec::with_capacity(logits.len() * 4);
+        for &v in logits {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        let _ = std::fs::write(path, bytes);
+    }
+}
+
+pub fn alloc_f32(len: usize) -> Result<AlignedF32> {
+    AlignedF32::new(len)
+}

@@ -1,0 +1,132 @@
+/**
+ * miniai — Unified Design Tokens (Monochrome Carbon & Clean White)
+ * Shared across Studio (index.html), Architecture Visualizer, WASM, and API Docs.
+ */
+:root {
+  /* Surface & Backgrounds */
+  --bg-dark: #121212;
+  --bg-body: #121212;
+  --bg-main: #121212;
+  --bg-card: #18181b;
+  --bg-card-h: #202024;
+  --bg-card-hover: #202024;
+  --bg-sidebar: #141416;
+  --bg-input: #09090b;
+  --bg-tertiary: #1b1b1f;
+  --bg-elevated: #27272a;
+
+  /* Typography Colors (WCAG AA compliant contrast) */
+  --text-main: #fafafa;
+  --text: #fafafa;
+  --text-muted: #b4bcc8;
+  --muted: #b4bcc8;
+  --text-dim: #8b95a5;
+
+  /* Accent & Highlight Colors */
+  --accent: #fafafa;
+  --accent-fg: #09090b;
+  --accent-contrast: #09090b;
+  --accent-h: #ffffff;
+  --accent-hover: #ffffff;
+  --accent-light: #e4e4e7;
+  --accent-primary: #3b82f6;
+  --accent-primary-h: #2563eb;
+  --accent-glow: rgba(255, 255, 255, 0.08);
+  --accent-gradient: linear-gradient(135deg, #27272a 0%, #18181b 100%);
+
+  /* Semantic State Colors */
+  --success: #10b981;
+  --success-glow: rgba(16, 185, 129, 0.25);
+  --green: #10b981;
+  --green-glow: rgba(16, 185, 129, 0.2);
+  --warning: #f59e0b;
+  --yellow: #f59e0b;
+  --amber: #f59e0b;
+  --warning-glow: rgba(245, 158, 11, 0.2);
+  --error: #ef4444;
+  --red: #ef4444;
+  --danger: #ef4444;
+  --error-glow: rgba(239, 68, 68, 0.2);
+  --info: #38bdf8;
+  --cyan: #06b6d4;
+  --purple: #a855f7;
+  --purple-accent: #a855f7;
+  --purple-glow: rgba(168, 85, 247, 0.2);
+  --pink: #ec4899;
+
+  /* Borders & Dividers */
+  --border-color: #27272a;
+  --border: #27272a;
+  --border-color-light: #3f3f46;
+  --border-lit: #3f3f46;
+  --border-glow: rgba(255, 255, 255, 0.1);
+  --border-active: #52525b;
+
+  /* Message Bubble Gradients */
+  --user-msg-bg: linear-gradient(135deg, #27272a 0%, #1f1f23 100%);
+  --assistant-msg-bg: #18181b;
+
+  /* Typography Scales */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "Source Code Pro", Menlo, Monaco, Consolas, monospace;
+
+  /* Geometry & Radii */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 14px 28px -6px rgba(0, 0, 0, 0.5), 0 6px 12px -4px rgba(0, 0, 0, 0.3);
+  --shadow-glow: 0 1px 4px rgba(0, 0, 0, 0.25);
+
+  /* Animations */
+  --transition-fast: 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Light Theme Override */
+:root[data-theme="light"] {
+  --bg-dark: #f8fafc;
+  --bg-body: #f8fafc;
+  --bg-main: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-card-h: #f1f5f9;
+  --bg-card-hover: #f1f5f9;
+  --bg-sidebar: #f1f5f9;
+  --bg-input: #ffffff;
+  --bg-tertiary: #e2e8f0;
+  --bg-elevated: #e2e8f0;
+
+  --text-main: #0f172a;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --muted: #475569;
+  --text-dim: #64748b;
+
+  --accent: #0f172a;
+  --accent-fg: #ffffff;
+  --accent-contrast: #ffffff;
+  --accent-h: #1e293b;
+  --accent-hover: #1e293b;
+  --accent-light: #334155;
+  --accent-glow: rgba(15, 23, 42, 0.06);
+  --accent-gradient: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+
+  --border-color: #e2e8f0;
+  --border: #e2e8f0;
+  --border-color-light: #cbd5e1;
+  --border-lit: #cbd5e1;
+  --border-glow: rgba(15, 23, 42, 0.08);
+  --border-active: #94a3b8;
+
+  --user-msg-bg: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --assistant-msg-bg: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 16px 32px -6px rgba(15, 23, 42, 0.14);
+  --shadow-glow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}

@@ -1,0 +1,13 @@
+[package]
+name = "miniai-ffi"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+name = "miniai"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+miniai = { path = "../miniai" }

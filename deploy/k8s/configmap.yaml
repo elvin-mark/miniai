@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: miniai-config
+  namespace: miniai
+  labels:
+    app.kubernetes.io/name: miniai
+data:
+  MINIAI_HOST: "0.0.0.0"
+  MINIAI_PORT: "3141"
+  MINIAI_THREADS: "4"
+  MINIAI_MAX_RAM_GB: "8"
