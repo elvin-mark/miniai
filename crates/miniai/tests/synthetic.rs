@@ -585,3 +585,436 @@ fn synthetic_whisper_audio() {
     let wav = save_wav_bytes(&pcm, 16000);
     let _transcript = m.transcribe_wav(&wav).unwrap();
 }
+
+#[test]
+fn synthetic_clip_vision_and_text() {
+    let mut b = SyntheticBuilder::new(ArchId::Clip, DType::F32);
+    let h = 32usize;
+    let inter = 64usize;
+    let v = 64usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 2;
+    b.num_decoder_layers = 1;
+    b.num_decoder_heads = 2;
+    b.set_bpe_vocab(v);
+
+    let patch_dim = 3 * 16 * 16;
+    let seq_vis = 14 * 14 + 1;
+    b.add_linear("vision_model.embeddings.patch_embedding.weight", h, patch_dim, 200);
+    b.add_zeros("vision_model.embeddings.class_embedding", h);
+    b.add_linear("vision_model.embeddings.position_embedding.weight", seq_vis, h, 201);
+    b.add_ones("vision_model.encoder.layers.0.layer_norm1.weight", h);
+    b.add_zeros("vision_model.encoder.layers.0.layer_norm1.bias", h);
+    for proj in ["q_proj", "k_proj", "v_proj", "out_proj"] {
+        b.add_linear(&format!("vision_model.encoder.layers.0.self_attn.{proj}.weight"), h, h, 202);
+        b.add_zeros(&format!("vision_model.encoder.layers.0.self_attn.{proj}.bias"), h);
+    }
+    b.add_ones("vision_model.encoder.layers.0.layer_norm2.weight", h);
+    b.add_zeros("vision_model.encoder.layers.0.layer_norm2.bias", h);
+    b.add_linear("vision_model.encoder.layers.0.mlp.fc1.weight", inter, h, 203);
+    b.add_zeros("vision_model.encoder.layers.0.mlp.fc1.bias", inter);
+    b.add_linear("vision_model.encoder.layers.0.mlp.fc2.weight", h, inter, 204);
+    b.add_zeros("vision_model.encoder.layers.0.mlp.fc2.bias", h);
+    b.add_linear("visual_projection.weight", 512, h, 205);
+
+    b.add_linear("text_model.embeddings.token_embedding.weight", v, h, 206);
+    b.add_linear("text_model.embeddings.position_embedding.weight", 77, h, 207);
+    b.add_ones("text_model.encoder.layers.0.layer_norm1.weight", h);
+    b.add_zeros("text_model.encoder.layers.0.layer_norm1.bias", h);
+    for proj in ["q_proj", "k_proj", "v_proj", "out_proj"] {
+        b.add_linear(&format!("text_model.encoder.layers.0.self_attn.{proj}.weight"), h, h, 208);
+        b.add_zeros(&format!("text_model.encoder.layers.0.self_attn.{proj}.bias"), h);
+    }
+    b.add_ones("text_model.encoder.layers.0.layer_norm2.weight", h);
+    b.add_zeros("text_model.encoder.layers.0.layer_norm2.bias", h);
+    b.add_linear("text_model.encoder.layers.0.mlp.fc1.weight", inter, h, 209);
+    b.add_zeros("text_model.encoder.layers.0.mlp.fc1.bias", inter);
+    b.add_linear("text_model.encoder.layers.0.mlp.fc2.weight", h, inter, 210);
+    b.add_zeros("text_model.encoder.layers.0.mlp.fc2.bias", h);
+    b.add_linear("text_projection.weight", 512, h, 211);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let t_emb = m.embed_text("hello world").unwrap();
+    assert_eq!(t_emb.len(), 512);
+    assert!(t_emb.iter().all(|v| v.is_finite()));
+
+    let img = make_bmp_rgb(32, 32);
+    let i_emb = m.embed_image(&img).unwrap();
+    assert_eq!(i_emb.len(), 512);
+    assert!(i_emb.iter().all(|v| v.is_finite()));
+
+    let zs = m.zero_shot(&img, &["hello", "world"]).unwrap();
+    assert_eq!(zs.len(), 2);
+    let sum: f32 = zs.iter().map(|c| c.score).sum();
+    assert!((sum - 1.0).abs() < 1e-3);
+}
+
+#[test]
+fn synthetic_embeddinggemma_multimodal() {
+    let mut b = SyntheticBuilder::new(ArchId::EmbeddingGemma, DType::F32);
+    let h = 32usize;
+    let inter = 64usize;
+    let v = 64usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 1;
+    b.set_bpe_vocab(v);
+
+    b.add_linear("embed_tokens.weight", v, h, 220);
+    b.add_ones("layers.0.input_layernorm.weight", h);
+    for proj in ["q_proj", "k_proj", "v_proj", "o_proj"] {
+        b.add_linear(&format!("layers.0.self_attn.{proj}.weight"), h, h, 221);
+    }
+    b.add_ones("layers.0.self_attn.q_norm.weight", h);
+    b.add_ones("layers.0.self_attn.k_norm.weight", h);
+    b.add_ones("layers.0.post_attention_layernorm.weight", h);
+    b.add_ones("layers.0.pre_feedforward_layernorm.weight", h);
+    b.add_linear("layers.0.mlp.gate_proj.weight", inter, h, 222);
+    b.add_linear("layers.0.mlp.up_proj.weight", inter, h, 223);
+    b.add_linear("layers.0.mlp.down_proj.weight", h, inter, 224);
+    b.add_ones("layers.0.post_feedforward_layernorm.weight", h);
+    b.add_ones("norm.weight", h);
+    b.add_linear("embedding_projection.weight", 768, h, 225);
+
+    // Fallback vision & audio projections
+    b.add_linear("vision_tower.patch_embedder.input_proj.weight", h, 3 * 16 * 16, 226);
+    b.add_linear("vision_projection.weight", 768, h, 227);
+    b.add_linear("audio_projection.weight", 768, 80, 228);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let te = m.embed_text("hello world").unwrap();
+    assert_eq!(te.len(), 768);
+    assert!(te.iter().all(|v| v.is_finite()));
+
+    let img = make_bmp_rgb(32, 32);
+    let ie = m.embed_image(&img).unwrap();
+    assert_eq!(ie.len(), 768);
+    assert!(ie.iter().all(|v| v.is_finite()));
+
+    let wav = save_wav_bytes(&vec![0.1f32; 1600], 16000);
+    let ae = m.embed_audio(&wav).unwrap();
+    assert_eq!(ae.len(), 768);
+    assert!(ae.iter().all(|v| v.is_finite()));
+}
+
+#[test]
+fn synthetic_smolvlm() {
+    let mut b = SyntheticBuilder::new(ArchId::SmolVlm, DType::F32);
+    let h = 32usize;
+    let inter = 64usize;
+    let v = 64usize;
+    let vh = 16usize;
+    let v_inter = 32usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 2;
+    b.num_decoder_heads = 2;
+    b.max_seq_len = 64;
+    b.set_bpe_vocab(v);
+    let vocab_str = String::from_utf8(b.vocab.clone())
+        .unwrap()
+        .replace("t10\n", "<|im_start|>\n")
+        .replace("t11\n", "<image>\n");
+    b.vocab = vocab_str.into_bytes();
+
+    // LLaMA backbone
+    b.add_linear("model.embed_tokens.weight", v, h, 230);
+    b.add_ones("model.layers.0.input_layernorm.weight", h);
+    for proj in ["q_proj", "k_proj", "v_proj", "o_proj"] {
+        b.add_linear(&format!("model.layers.0.self_attn.{proj}.weight"), h, h, 231);
+    }
+    b.add_ones("model.layers.0.post_attention_layernorm.weight", h);
+    b.add_linear("model.layers.0.mlp.gate_proj.weight", inter, h, 232);
+    b.add_linear("model.layers.0.mlp.up_proj.weight", inter, h, 233);
+    b.add_linear("model.layers.0.mlp.down_proj.weight", h, inter, 234);
+    b.add_ones("model.norm.weight", h);
+    b.add_linear("lm_head.weight", v, h, 235);
+
+    // Vision tower (grid 4x4, patch 4x4 => 16 patches, scale_factor=4 => 1 visual token)
+    b.add_linear("vision_model.embeddings.patch_embedding.weight", vh, 3 * 4 * 4, 236);
+    b.add_linear("vision_model.embeddings.position_embedding.weight", 16, vh, 237);
+    b.add_ones("vision_model.encoder.layers.0.layer_norm1.weight", vh);
+    for proj in ["q_proj", "k_proj", "v_proj", "out_proj"] {
+        b.add_linear(&format!("vision_model.encoder.layers.0.self_attn.{proj}.weight"), vh, vh, 238);
+    }
+    b.add_ones("vision_model.encoder.layers.0.layer_norm2.weight", vh);
+    b.add_linear("vision_model.encoder.layers.0.mlp.fc1.weight", v_inter, vh, 239);
+    b.add_linear("vision_model.encoder.layers.0.mlp.fc2.weight", vh, v_inter, 240);
+    b.add_linear("connector.modality_projection.proj.weight", h, 16 * vh, 241);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let img = make_bmp_rgb(16, 16);
+    let greedy = GenParams {
+        temperature: 0.0,
+        ..GenParams::default()
+    };
+    let mut out = String::new();
+    m.generate_vlm(&img, "<|im_start|>\nhello", 4, &greedy, &mut |piece, _| {
+        out.push_str(piece);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    // Synthetic weights may emit EOS on step 0; reaching here verifies the full VLM pipeline.
+    let _ = out;
+}
+
+#[test]
+fn synthetic_gemma4() {
+    let mut b = SyntheticBuilder::new(ArchId::Gemma4, DType::F32);
+    let h = 64usize;
+    let inter = 64usize;
+    let v = 64usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 1;
+    b.num_decoder_heads = 1;
+    b.max_seq_len = 64;
+    b.set_bpe_vocab(v);
+    let vocab_str = String::from_utf8(b.vocab.clone())
+        .unwrap()
+        .replace("t10\n", "<|im_start|>\n")
+        .replace("t11\n", "<image>\n");
+    b.vocab = vocab_str.into_bytes();
+
+    b.add_linear("embed_tokens.weight", v, h, 250);
+    b.add_ones("layers.0.input_layernorm.weight", h);
+    for proj in ["q_proj", "k_proj", "v_proj", "o_proj"] {
+        b.add_linear(&format!("layers.0.self_attn.{proj}.weight"), h, h, 251);
+    }
+    b.add_ones("layers.0.self_attn.q_norm.weight", h);
+    b.add_ones("layers.0.self_attn.k_norm.weight", h);
+    b.add_ones("layers.0.post_attention_layernorm.weight", h);
+    b.add_ones("layers.0.pre_feedforward_layernorm.weight", h);
+    b.add_linear("layers.0.mlp.gate_proj.weight", inter, h, 252);
+    b.add_linear("layers.0.mlp.up_proj.weight", inter, h, 253);
+    b.add_linear("layers.0.mlp.down_proj.weight", h, inter, 254);
+    b.add_ones("layers.0.post_feedforward_layernorm.weight", h);
+    b.add_ones("norm.weight", h);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let greedy = GenParams {
+        temperature: 0.0,
+        ..GenParams::default()
+    };
+    let mut out = String::new();
+    m.generate("hello", 4, &greedy, &mut |piece, _| {
+        out.push_str(piece);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert!(!out.is_empty());
+}
+
+#[test]
+fn synthetic_lfm3_omni() {
+    let mut b = SyntheticBuilder::new(ArchId::Lfm3Omni, DType::F32);
+    let h = 32usize;
+    let inter = 64usize;
+    let v = 64usize;
+    let vh = 16usize;
+    let v_inter = 32usize;
+    let ah = 16usize;
+    let a_inter = 32usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 2;
+    b.num_decoder_heads = 2;
+    b.max_seq_len = 64;
+    b.set_bpe_vocab(v);
+    let vocab_str = String::from_utf8(b.vocab.clone())
+        .unwrap()
+        .replace("t10\n", "<|im_start|>\n")
+        .replace("t11\n", "<image>\n");
+    b.vocab = vocab_str.into_bytes();
+
+    // LFM3 text backbone (1 conv layer)
+    b.add_linear("embed_tokens.weight", v, h, 260);
+    b.add_ones("layers.0.operator_norm.weight", h);
+    b.add_linear("layers.0.conv.in_proj.weight", 3 * h, h, 261);
+    b.add_linear("layers.0.conv.conv.weight", h, 7, 262);
+    b.add_linear("layers.0.conv.out_proj.weight", h, h, 263);
+    b.add_ones("layers.0.ffn_norm.weight", h);
+    b.add_linear("layers.0.feed_forward.w1.weight", inter, h, 264);
+    b.add_linear("layers.0.feed_forward.w3.weight", inter, h, 265);
+    b.add_linear("layers.0.feed_forward.w2.weight", h, inter, 266);
+    b.add_ones("embedding_norm.weight", h);
+
+    // Vision encoder (1 conv layer)
+    b.add_linear("vision.patchifier.weight", vh, 3 * 2 * 16 * 16, 267);
+    b.add_ones("vision.layers.0.operator_norm.weight", vh);
+    b.add_linear("vision.layers.0.conv.in_proj.weight", 3 * vh, vh, 268);
+    b.add_linear("vision.layers.0.conv.spatial_conv.weight", vh, 9, 269);
+    b.add_linear("vision.layers.0.conv.out_proj.weight", vh, vh, 270);
+    b.add_ones("vision.layers.0.ffn_norm.weight", vh);
+    b.add_linear("vision.layers.0.mlp.w1.weight", v_inter, vh, 271);
+    b.add_linear("vision.layers.0.mlp.w3.weight", v_inter, vh, 272);
+    b.add_linear("vision.layers.0.mlp.w2.weight", vh, v_inter, 273);
+    b.add_linear("projector.linear_1.weight", h, 4 * vh, 274);
+    b.add_linear("projector.linear_2.weight", h, h, 275);
+
+    // Audio encoder (1 conv layer)
+    let conv_ch = 4usize;
+    b.add_linear("audio.downsample.conv_in.weight", conv_ch, 9, 276);
+    b.add_linear("audio.downsample.lin_out.weight", ah, conv_ch * 40, 277);
+    b.add_ones("audio.lfm.layers.0.operator_norm.weight", ah);
+    b.add_linear("audio.lfm.layers.0.conv.in_proj.weight", 3 * ah, ah, 278);
+    b.add_linear("audio.lfm.layers.0.conv.conv.weight", ah, 3, 279);
+    b.add_linear("audio.lfm.layers.0.conv.out_proj.weight", ah, ah, 280);
+    b.add_ones("audio.lfm.layers.0.ffn_norm.weight", ah);
+    b.add_linear("audio.lfm.layers.0.mlp.w1.weight", a_inter, ah, 281);
+    b.add_linear("audio.lfm.layers.0.mlp.w3.weight", a_inter, ah, 282);
+    b.add_linear("audio.lfm.layers.0.mlp.w2.weight", ah, a_inter, 283);
+    b.add_linear("audio_proj.linear_1.weight", h, ah, 284);
+    b.add_linear("audio_proj.linear_2.weight", h, h, 285);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let greedy = GenParams {
+        temperature: 0.0,
+        ..GenParams::default()
+    };
+    let mut text_out = String::new();
+    m.generate("hello", 4, &greedy, &mut |piece, _| {
+        text_out.push_str(piece);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    let _ = text_out;
+
+    let img = make_bmp_rgb(32, 32);
+    let wav = save_wav_bytes(&vec![0.1f32; 1600], 16000);
+    let mut mm_out = String::new();
+    m.generate_multimodal(Some(&img), Some(&wav), "<|im_start|>hello", 4, &greedy, &mut |piece, _| {
+        mm_out.push_str(piece);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    let _ = mm_out;
+}
+
+#[test]
+fn synthetic_kokoro_tts() {
+    // Use Q4_0 for Kokoro's large 512/1024-ch layers so the synthetic model stays compact & fast.
+    let mut b = SyntheticBuilder::new(ArchId::Kokoro, DType::Q4_0);
+    let h = 64usize;
+    let inter = 64usize;
+    let v = 32usize;
+    b.hidden_dim = h as i32;
+    b.intermediate_dim = inter as i32;
+    b.num_layers = 1;
+    b.num_heads = 2;
+    b.vocab_size = v as i32;
+    b.vocab = b"#PHONEMES\n0\t \n1\ta\n#LEXICON\na\ta\n".to_vec();
+
+    // Voice style (indexed by phoneme seq_len)
+    b.add_f32("voices.af_bella", &[4, 256], &vec![0.01f32; 4 * 256]);
+
+    // ALBERT
+    b.add_linear("bert.embeddings.word_embeddings.weight", v, 32, 300);
+    b.add_linear("bert.embeddings.position_embeddings.weight", 16, 32, 301);
+    b.add_linear("bert.embeddings.token_type_embeddings.weight", 2, 32, 302);
+    b.add_ones("bert.embeddings.LayerNorm.weight", 32);
+    b.add_zeros("bert.embeddings.LayerNorm.bias", 32);
+    b.add_linear("bert.encoder.embedding_hidden_mapping_in.weight", h, 32, 303);
+    for l in ["query", "key", "value", "dense"] {
+        b.add_linear(&format!("bert.encoder.layer.attention.{l}.weight"), h, h, 304);
+    }
+    b.add_ones("bert.encoder.layer.attention.LayerNorm.weight", h);
+    b.add_zeros("bert.encoder.layer.attention.LayerNorm.bias", h);
+    b.add_linear("bert.encoder.layer.ffn.weight", inter, h, 305);
+    b.add_linear("bert.encoder.layer.ffn_output.weight", h, inter, 306);
+    b.add_ones("bert.encoder.layer.full_layer_layer_norm.weight", h);
+    b.add_zeros("bert.encoder.layer.full_layer_layer_norm.bias", h);
+    b.add_linear("bert_encoder.weight", 512, h, 307);
+
+    // Text Encoder
+    b.add_linear("text_encoder.embedding.weight", v, 512, 308);
+    for l in 0..3 {
+        b.add_f32(&format!("text_encoder.cnn.{l}.0.weight"), &[512, 512, 5], &vec![0.001f32; 512 * 512 * 5]);
+        b.add_ones(&format!("text_encoder.cnn.{l}.1.gamma"), 512);
+        b.add_zeros(&format!("text_encoder.cnn.{l}.1.beta"), 512);
+    }
+    let add_bilstm = |b: &mut SyntheticBuilder, prefix: &str, in_dim: usize| {
+        b.add_f32(&format!("{prefix}.weight_ih_l0"), &[1024, in_dim as i64], &vec![0.001f32; 1024 * in_dim]);
+        b.add_f32(&format!("{prefix}.weight_hh_l0"), &[1024, 256], &vec![0.001f32; 1024 * 256]);
+        b.add_f32(&format!("{prefix}.weight_ih_l0_reverse"), &[1024, in_dim as i64], &vec![0.001f32; 1024 * in_dim]);
+        b.add_f32(&format!("{prefix}.weight_hh_l0_reverse"), &[1024, 256], &vec![0.001f32; 1024 * 256]);
+    };
+    add_bilstm(&mut b, "text_encoder.lstm", 512);
+
+    // Predictor
+    for blk in 0..3 {
+        add_bilstm(&mut b, &format!("predictor.text_encoder.lstms.{}", blk * 2), 640);
+        b.add_linear(&format!("predictor.text_encoder.lstms.{}.fc.weight", blk * 2 + 1), 1024, 128, 309);
+    }
+    add_bilstm(&mut b, "predictor.lstm", 640);
+    b.add_linear("predictor.duration_proj.linear_layer.weight", 4, 512, 310);
+    b.add_zeros("predictor.duration_proj.linear_layer.bias", 4);
+    add_bilstm(&mut b, "predictor.shared", 640);
+
+    let add_adain_resblk = |b: &mut SyntheticBuilder, prefix: &str, in_c: usize, out_c: usize, up: bool| {
+        b.add_linear(&format!("{prefix}.norm1.fc.weight"), 2 * in_c, 128, 311);
+        if up {
+            b.add_f32(&format!("{prefix}.pool.weight"), &[in_c as i64, 1, 3], &vec![0.001f32; in_c * 3]);
+        }
+        b.add_f32(&format!("{prefix}.conv1.weight"), &[out_c as i64, in_c as i64, 3], &vec![0.001f32; out_c * in_c * 3]);
+        b.add_linear(&format!("{prefix}.norm2.fc.weight"), 2 * out_c, 128, 312);
+        b.add_f32(&format!("{prefix}.conv2.weight"), &[out_c as i64, out_c as i64, 3], &vec![0.001f32; out_c * out_c * 3]);
+        if in_c != out_c {
+            b.add_f32(&format!("{prefix}.conv1x1.weight"), &[out_c as i64, in_c as i64, 1], &vec![0.001f32; out_c * in_c]);
+        }
+    };
+    for branch in ["F0", "N"] {
+        add_adain_resblk(&mut b, &format!("predictor.{branch}.0"), 512, 512, false);
+        add_adain_resblk(&mut b, &format!("predictor.{branch}.1"), 512, 256, true);
+        add_adain_resblk(&mut b, &format!("predictor.{branch}.2"), 256, 256, false);
+        b.add_f32(&format!("predictor.{branch}_proj.weight"), &[1, 256, 1], &vec![0.001f32; 256]);
+    }
+
+    // Decoder
+    b.add_f32("decoder.F0_conv.weight", &[1, 1, 3], &[0.01; 3]);
+    b.add_f32("decoder.N_conv.weight", &[1, 1, 3], &[0.01; 3]);
+    add_adain_resblk(&mut b, "decoder.encode", 514, 1024, false);
+    b.add_f32("decoder.asr_res.0.weight", &[64, 512, 1], &vec![0.001f32; 64 * 512]);
+    for blk in 0..4 {
+        let out_c = if blk == 3 { 512 } else { 1024 };
+        add_adain_resblk(&mut b, &format!("decoder.decode.{blk}"), 1090, out_c, blk == 3);
+    }
+
+    // Generator
+    b.add_f32("decoder.generator.m_source.l_linear.weight", &[1, 9], &[0.01; 9]);
+    b.add_f32("decoder.generator.ups.0.weight", &[512, 256, 20], &vec![0.001f32; 512 * 256 * 20]);
+    b.add_f32("decoder.generator.noise_convs.0.weight", &[256, 22, 12], &vec![0.001f32; 256 * 22 * 12]);
+    let add_resblock1 = |b: &mut SyntheticBuilder, prefix: &str, ch: usize, kern: usize| {
+        for i in 0..3 {
+            b.add_f32(&format!("{prefix}.convs1.{i}.weight"), &[ch as i64, ch as i64, kern as i64], &vec![0.001f32; ch * ch * kern]);
+            b.add_f32(&format!("{prefix}.convs2.{i}.weight"), &[ch as i64, ch as i64, kern as i64], &vec![0.001f32; ch * ch * kern]);
+            b.add_linear(&format!("{prefix}.adain1.{i}.fc.weight"), 2 * ch, 128, 313);
+            b.add_linear(&format!("{prefix}.adain2.{i}.fc.weight"), 2 * ch, 128, 314);
+            b.add_ones(&format!("{prefix}.alpha1.{i}"), ch);
+            b.add_ones(&format!("{prefix}.alpha2.{i}"), ch);
+        }
+    };
+    add_resblock1(&mut b, "decoder.generator.noise_res.0", 256, 7);
+    for (j, &k) in [3usize, 7, 11].iter().enumerate() {
+        add_resblock1(&mut b, &format!("decoder.generator.resblocks.{j}"), 256, k);
+    }
+    b.add_f32("decoder.generator.ups.1.weight", &[256, 128, 12], &vec![0.001f32; 256 * 128 * 12]);
+    b.add_f32("decoder.generator.noise_convs.1.weight", &[128, 22, 1], &vec![0.001f32; 128 * 22]);
+    add_resblock1(&mut b, "decoder.generator.noise_res.1", 128, 11);
+    for (j, &k) in [3usize, 7, 11].iter().enumerate() {
+        add_resblock1(&mut b, &format!("decoder.generator.resblocks.{}", 3 + j), 128, k);
+    }
+    b.add_f32("decoder.generator.conv_post.weight", &[22, 128, 7], &vec![0.001f32; 22 * 128 * 7]);
+
+    let mut m = Model::from_bytes(b.build(), 2).unwrap();
+    let (pcm, sr) = m.synthesize("a", "af_bella", 1.0).unwrap();
+    assert_eq!(sr, 24000);
+    assert!(!pcm.is_empty());
+    assert!(pcm.iter().all(|v| v.is_finite()));
+}
