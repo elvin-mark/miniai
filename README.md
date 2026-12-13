@@ -44,7 +44,6 @@ A zero-dependency Rust inference engine for running modern LLMs, text encoders, 
 | `crates/miniai` | Core inference engine: `.miniai` loader, `Arena`, `ThreadPool`, SIMD/scalar kernels, tokenizers, image/audio DSP, and all 19 architectures |
 | `crates/miniai-server` | OpenAI-compatible HTTP/1.1 + SSE server, lazy model manager with LRU RAM eviction, static Web UI host, and autonomous tool-calling agent |
 | `crates/miniai-cli` | Unified `miniai` CLI binary covering all 18 subcommands |
-| `crates/miniai-ffi` | C ABI shared/static libraries (`libminiai.so`, `libminiai.a`) and header (`include/miniai_ffi.h`) |
 | `tools/` | Python utilities for converting HuggingFace models to `.miniai` (`convert.py`), inspecting (`inspect_model.py`), diffing (`diff_models.py`), verifying (`verify.py`), and checking arch sync (`check_arch_sync.py`) |
 | `web/` | Static Web UI served by `miniai serve` |
 | `deploy/k8s/` | Kubernetes Kustomize deployment manifests |
@@ -64,10 +63,8 @@ cargo build --release
 cargo build --release -p miniai --no-default-features
 ```
 
-Build outputs:
+Build output:
 - CLI & server binary: `target/release/miniai`
-- C ABI libraries: `target/release/libminiai.so`, `target/release/libminiai.a`
-- C header: `crates/miniai-ffi/include/miniai_ffi.h`
 
 ---
 
@@ -190,15 +187,6 @@ curl -X POST http://127.0.0.1:3141/v1/images/embeddings \
   -F "file=@samples/cats.jpg" \
   -F "model=embeddinggemma-2_q8_0"
 ```
-
----
-
-## C ABI / FFI (`crates/miniai-ffi`)
-
-Include `crates/miniai-ffi/include/miniai_ffi.h` and link against `target/release/libminiai.so` or `libminiai.a`. Key entry points include:
-- Lifecycle: `miniai_model_load`, `miniai_model_load_from_memory`, `miniai_model_free`, `miniai_last_error`
-- Generation: `miniai_model_generate`, `miniai_model_generate_ex` (with `MiniaiGenParams` and streaming callback)
-- Embeddings & Audio: `miniai_model_embed_text`, `miniai_model_embed_image_memory`, `miniai_model_synthesize`
 
 ---
 

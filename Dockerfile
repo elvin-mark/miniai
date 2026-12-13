@@ -8,10 +8,9 @@ COPY Cargo.toml ./
 COPY crates/miniai/Cargo.toml crates/miniai/Cargo.toml
 COPY crates/miniai-cli/Cargo.toml crates/miniai-cli/Cargo.toml
 COPY crates/miniai-server/Cargo.toml crates/miniai-server/Cargo.toml
-COPY crates/miniai-ffi/Cargo.toml crates/miniai-ffi/Cargo.toml
 COPY crates ./crates
 
-RUN cargo build --release -p miniai-cli -p miniai-ffi
+RUN cargo build --release -p miniai-cli
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -23,10 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && chown miniai:miniai /models
 
 COPY --from=builder /src/target/release/miniai /usr/local/bin/miniai
-COPY --from=builder /src/target/release/libminiai.so /usr/local/lib/libminiai.so
-COPY --from=builder /src/crates/miniai-ffi/include/miniai_ffi.h /usr/local/include/miniai_ffi.h
 COPY web /usr/local/share/miniai/web
-RUN ldconfig
 
 ENV MINIAI_WEB_DIR=/usr/local/share/miniai/web
 

@@ -4,7 +4,7 @@
 
 1. **Zero-Dependency Spirit**: Keep `crates/miniai` free of external runtime crates. Use `std` + minimal `extern "C"` declarations for `mmap`/`munmap`/`sysconf` where needed. (`zune-jpeg` and `zune-png` are strictly optional behind the `image` feature; core builds must keep passing `--no-default-features`.)
 2. **Zero Runtime Allocations in Hot Paths**: Pre-allocate scratch buffers (`Arena`), KV caches (`KvCache`), and recurrent/conv state at model load. Never allocate (`Vec::new`, `String::new`, `Box::new`, `.collect::<Vec<_>>()`) inside token generation or per-layer forward-pass loops.
-3. **Safety & `unsafe` Hygiene**: Every `unsafe` block MUST have a concise `// SAFETY:` comment explaining why pointer/alignment/bounds/CPU-feature invariants hold. Never panic on untrusted file, CLI, FFI, or network input; return `Result<T, miniai::Error>`.
+3. **Safety & `unsafe` Hygiene**: Every `unsafe` block MUST have a concise `// SAFETY:` comment explaining why pointer/alignment/bounds/CPU-feature invariants hold. Never panic on untrusted file, CLI, or network input; return `Result<T, miniai::Error>`.
 4. **Universal SIMD Dispatch with Scalar Parity**: Every SIMD kernel (`avx2`, `avx512`, `neon`, `wasm`) must have an identical scalar reference in `crates/miniai/src/kernels/scalar/` and pass cross-backend parity tests (`tests/kernels.rs` and `MINIAI_BACKEND=scalar`).
 
 ---
@@ -42,7 +42,6 @@
 ### Downstream Crates
 - `crates/miniai-server/src/` — `http.rs` (HTTP/1.1 + SSE + multipart), `config.rs` (`ServerState`, lazy loading + LRU eviction), `handlers.rs` (OpenAI-compatible routes + static Web UI), `agent.rs` (autonomous tool loop), `lib.rs` (`spawn_server`, `start_server`)
 - `crates/miniai-cli/src/main.rs` — CLI subcommands (`COMMANDS` table + `cmd_*` handlers)
-- `crates/miniai-ffi/src/lib.rs` & `include/miniai_ffi.h` — C ABI exports (`#[unsafe(no_mangle)] pub unsafe extern "C"`)
 
 ---
 
@@ -92,7 +91,6 @@ Notes on tests:
 - `crates/miniai/tests/synthetic.rs` — End-to-end synthetic models for LLMs (`F32`/`Q8_0`/`Q4_0` + KV quant), BERT/QA/Laya, ViT/YOLOS, Whisper, LFM2-MoE/LFM3.
 - `crates/miniai/tests/audio.rs` & `tokenizers_json.rs` — DSP, mel-spectrogram, BPE, WordPiece, and JSON tests.
 - `crates/miniai-server/tests/server_integration.rs` — End-to-end HTTP/SSE server and agent tool-parsing tests.
-- `crates/miniai-ffi` unit test — C ABI roundtrip test.
 - `crates/miniai/tests/parity.rs` (`test_load_all_models_headers`) expects `.miniai` files under `models/`; if running without local models, filter with `-- --skip test_load_all_models_headers`.
 - Testing against real `.miniai` binaries (`.agents/skills/test-real-models/SKILL.md`) is **manual-only** — do not run it automatically unless explicitly requested by the user.
 

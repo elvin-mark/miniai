@@ -4,7 +4,6 @@ members = [
     "crates/miniai",
     "crates/miniai-cli",
     "crates/miniai-server",
-    "crates/miniai-ffi",
 ]
 
 [workspace.package]

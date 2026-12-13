@@ -19,13 +19,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "miniai-ffi"
-version = "0.1.0"
-dependencies = [
- "miniai",
-]
-
-[[package]]
 name = "miniai-server"
 version = "0.1.0"
 dependencies = [
