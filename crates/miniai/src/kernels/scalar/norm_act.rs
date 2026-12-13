@@ -50,7 +50,7 @@ pub fn layernorm_range(
     }
 }
 
-pub fn rmsnorm_range(
+fn rmsnorm_inner<const ADD_ONE: bool>(
     out: &mut [f32],
     x: &[f32],
     gamma: Option<&[f32]>,
@@ -72,7 +72,8 @@ pub fn rmsnorm_range(
 
         if let Some(g) = gamma {
             for i in 0..dim {
-                out_row[i] = x_row[i] * inv_rms * g[i];
+                let scale = if ADD_ONE { 1.0 + g[i] } else { g[i] };
+                out_row[i] = x_row[i] * inv_rms * scale;
             }
         } else {
             for i in 0..dim {
@@ -80,6 +81,18 @@ pub fn rmsnorm_range(
             }
         }
     }
+}
+
+pub fn rmsnorm_range(
+    out: &mut [f32],
+    x: &[f32],
+    gamma: Option<&[f32]>,
+    start_row: usize,
+    end_row: usize,
+    dim: usize,
+    eps: f32,
+) {
+    rmsnorm_inner::<false>(out, x, gamma, start_row, end_row, dim, eps);
 }
 
 pub fn rmsnorm_1p(
@@ -90,27 +103,7 @@ pub fn rmsnorm_1p(
     dim: usize,
     eps: f32,
 ) {
-    for row in 0..num_rows {
-        let x_row = &x[row * dim..(row + 1) * dim];
-        let out_row = &mut out[row * dim..(row + 1) * dim];
-
-        let mut sum_sq = 0.0f64;
-        for &v in x_row {
-            let vf = v as f64;
-            sum_sq += vf * vf;
-        }
-        let inv_rms = 1.0 / ((sum_sq / dim as f64) as f32 + eps).sqrt();
-
-        if let Some(g) = gamma {
-            for i in 0..dim {
-                out_row[i] = x_row[i] * inv_rms * (1.0 + g[i]);
-            }
-        } else {
-            for i in 0..dim {
-                out_row[i] = x_row[i] * inv_rms;
-            }
-        }
-    }
+    rmsnorm_inner::<true>(out, x, gamma, 0, num_rows, dim, eps);
 }
 
 pub fn gelu(x: &mut [f32]) {

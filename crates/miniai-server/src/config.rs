@@ -85,27 +85,16 @@ impl ServerState {
             collect_models(p, &mut discovered)?;
         }
 
-        // Eagerly load the first model if specified directly
-        if discovered.len() == 1 {
-            let entry = &discovered[0];
-            let t0 = std::time::Instant::now();
-            let m = Model::load(&entry.path, config.threads)?;
-            miniai_log!(
-                LogLevel::Info,
-                "Loaded model '{}' (arch={}, size={:.1} MB) in {} ms",
-                entry.id,
-                m.arch_info().slug,
-                entry.file_size as f64 / (1024.0 * 1024.0),
-                t0.elapsed().as_millis()
-            );
-            *entry.model.lock().unwrap() = Some(m);
-            entry.touch();
-        }
-
-        Ok(Self {
+        let first = (discovered.len() == 1).then(|| Arc::clone(&discovered[0]));
+        let state = Self {
             config,
             entries: RwLock::new(discovered),
-        })
+        };
+        // Eagerly load the first model if specified directly
+        if let Some(entry) = first {
+            state.ensure_loaded(&entry)?;
+        }
+        Ok(state)
     }
 
     pub fn find_entry(&self, model_id: Option<&str>) -> Option<Arc<ModelEntry>> {

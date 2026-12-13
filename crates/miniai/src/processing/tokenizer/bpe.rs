@@ -403,13 +403,7 @@ impl BpeTokenizer {
                             pos += 1;
                         }
                         if pos < chunk.len() && (pos - sub_start) >= 128 {
-                            let mut bt = pos;
-                            while bt > sub_start + 1 && (chunk[bt] & 0xC0) == 0x80 {
-                                bt -= 1;
-                            }
-                            if bt > sub_start {
-                                pos = bt;
-                            }
+                            pos = backtrack_utf8_boundary(chunk, sub_start + 1, sub_start, pos);
                         }
                     }
                 } else {
@@ -422,13 +416,7 @@ impl BpeTokenizer {
                         pos += 1;
                     }
                     if pos < chunk.len() && (pos - sub_start) >= 128 {
-                        let mut bt = pos;
-                        while bt > sub_start + 1 && (chunk[bt] & 0xC0) == 0x80 {
-                            bt -= 1;
-                        }
-                        if bt > sub_start {
-                            pos = bt;
-                        }
+                        pos = backtrack_utf8_boundary(chunk, sub_start + 1, sub_start, pos);
                     }
                 }
                 let sub = &chunk[sub_start..pos];
@@ -489,39 +477,7 @@ impl BpeTokenizer {
                     if pos + 1 < chunk.len()
                         && !matches!(chunk[pos + 1], b' ' | b'\n' | b'\r' | b'\t')
                     {
-                        let mut i = pos + 1;
-                        if chunk[i].is_ascii_alphabetic() || chunk[i] >= 128 {
-                            while i < chunk.len()
-                                && (chunk[i].is_ascii_alphabetic() || chunk[i] >= 128)
-                                && (i - pos) < 128
-                            {
-                                i += 1;
-                            }
-                            if i < chunk.len() && (i - pos) >= 128 {
-                                let mut bt = i;
-                                while bt > pos + 1 && (chunk[bt] & 0xC0) == 0x80 {
-                                    bt -= 1;
-                                }
-                                if bt > pos + 1 {
-                                    i = bt;
-                                }
-                            }
-                        } else if chunk[i].is_ascii_digit() {
-                            while i < chunk.len() && chunk[i].is_ascii_digit() && (i - pos) < 64 {
-                                i += 1;
-                            }
-                        } else {
-                            while i < chunk.len()
-                                && !chunk[i].is_ascii_whitespace()
-                                && !chunk[i].is_ascii_alphanumeric()
-                                && chunk[i] < 128
-                                && chunk[i] != b'\''
-                                && (i - pos) < 64
-                            {
-                                i += 1;
-                            }
-                        }
-                        sub_len = i - pos;
+                        sub_len = scan_gpt2_run(chunk, pos + 1, pos, pos + 1) - pos;
                     } else {
                         let mut i = pos;
                         while i < chunk.len() && chunk[i].is_ascii_whitespace() && (i - pos) < 64
@@ -539,42 +495,8 @@ impl BpeTokenizer {
                         i += 1;
                     }
                     sub_len = i - pos;
-                } else if chunk[pos].is_ascii_alphabetic() || chunk[pos] >= 128 {
-                    let mut i = pos;
-                    while i < chunk.len()
-                        && (chunk[i].is_ascii_alphabetic() || chunk[i] >= 128)
-                        && (i - pos) < 128
-                    {
-                        i += 1;
-                    }
-                    if i < chunk.len() && (i - pos) >= 128 {
-                        let mut bt = i;
-                        while bt > pos && (chunk[bt] & 0xC0) == 0x80 {
-                            bt -= 1;
-                        }
-                        if bt > pos {
-                            i = bt;
-                        }
-                    }
-                    sub_len = i - pos;
-                } else if chunk[pos].is_ascii_digit() {
-                    let mut i = pos;
-                    while i < chunk.len() && chunk[i].is_ascii_digit() && (i - pos) < 64 {
-                        i += 1;
-                    }
-                    sub_len = i - pos;
                 } else {
-                    let mut i = pos;
-                    while i < chunk.len()
-                        && !chunk[i].is_ascii_whitespace()
-                        && !chunk[i].is_ascii_alphanumeric()
-                        && chunk[i] < 128
-                        && chunk[i] != b'\''
-                        && (i - pos) < 64
-                    {
-                        i += 1;
-                    }
-                    sub_len = i - pos;
+                    sub_len = scan_gpt2_run(chunk, pos, pos, pos) - pos;
                 }
             }
 
@@ -709,4 +631,42 @@ impl TextTokenizer for BpeTokenizer {
     fn vocab_size(&self) -> usize {
         self.id_to_token.len()
     }
+}
+
+fn backtrack_utf8_boundary(chunk: &[u8], loop_floor: usize, accept_floor: usize, pos: usize) -> usize {
+    let mut bt = pos;
+    while bt > loop_floor && (chunk[bt] & 0xC0) == 0x80 {
+        bt -= 1;
+    }
+    if bt > accept_floor { bt } else { pos }
+}
+
+fn scan_gpt2_run(chunk: &[u8], start: usize, base: usize, utf8_floor: usize) -> usize {
+    let mut i = start;
+    if chunk[i].is_ascii_alphabetic() || chunk[i] >= 128 {
+        while i < chunk.len()
+            && (chunk[i].is_ascii_alphabetic() || chunk[i] >= 128)
+            && (i - base) < 128
+        {
+            i += 1;
+        }
+        if i < chunk.len() && (i - base) >= 128 {
+            i = backtrack_utf8_boundary(chunk, utf8_floor, utf8_floor, i);
+        }
+    } else if chunk[i].is_ascii_digit() {
+        while i < chunk.len() && chunk[i].is_ascii_digit() && (i - base) < 64 {
+            i += 1;
+        }
+    } else {
+        while i < chunk.len()
+            && !chunk[i].is_ascii_whitespace()
+            && !chunk[i].is_ascii_alphanumeric()
+            && chunk[i] < 128
+            && chunk[i] != b'\''
+            && (i - base) < 64
+        {
+            i += 1;
+        }
+    }
+    i
 }

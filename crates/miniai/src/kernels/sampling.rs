@@ -94,6 +94,23 @@ pub fn apply_penalties(
     }
 }
 
+fn argmax_f32(xs: &[f32]) -> (u32, f32, bool) {
+    let mut best_id = 0u32;
+    let mut best_val = f32::NEG_INFINITY;
+    let mut found = false;
+    for (i, &v) in xs.iter().enumerate() {
+        if v.is_nan() {
+            continue;
+        }
+        if !found || v > best_val {
+            best_val = v;
+            best_id = i as u32;
+            found = true;
+        }
+    }
+    (best_id, best_val, found)
+}
+
 pub fn sample_token_ex(
     logits: &mut [f32],
     temperature: f32,
@@ -108,38 +125,13 @@ pub fn sample_token_ex(
 
     // 1. Greedy argmax
     if temperature <= 0.0 || (top_p <= 0.0 && top_k <= 1) {
-        let mut best_id = 0u32;
-        let mut best_val = f32::NEG_INFINITY;
-        let mut found = false;
-        for (i, &v) in logits.iter().enumerate() {
-            if v.is_nan() {
-                continue;
-            }
-            if !found || v > best_val {
-                best_val = v;
-                best_id = i as u32;
-                found = true;
-            }
-        }
-        return best_id;
+        return argmax_f32(logits).0;
     }
 
     // 2. Softmax with temperature
     let inv_temp = 1.0 / temperature;
-    let mut max_logit = f32::NEG_INFINITY;
-    let mut found_max = false;
-    for &v in logits.iter() {
-        if v.is_nan() {
-            continue;
-        }
-        if !found_max || v > max_logit {
-            max_logit = v;
-            found_max = true;
-        }
-    }
-    if !found_max {
-        max_logit = 0.0;
-    }
+    let (_, best_logit, found_max) = argmax_f32(logits);
+    let max_logit = if found_max { best_logit } else { 0.0 };
 
     let mut sum_exp = 0.0f64;
     let mut max_prob = 0.0f32;
@@ -211,15 +203,7 @@ pub fn sample_token_ex(
                 }
             }
             if cands.is_empty() {
-                let mut best_id = 0u32;
-                let mut best_val = logits[0];
-                for (i, &p) in logits.iter().enumerate().skip(1) {
-                    if p > best_val {
-                        best_val = p;
-                        best_id = i as u32;
-                    }
-                }
-                return best_id;
+                return argmax_f32(logits).0;
             }
         }
 

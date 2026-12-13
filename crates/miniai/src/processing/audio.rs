@@ -218,26 +218,37 @@ impl MelFilterbank {
     }
 }
 
+/// Periodic Hann window of length `n`.
+pub fn hann_window(n: usize) -> Vec<f32> {
+    (0..n)
+        .map(|i| 0.5 * (1.0 - (2.0 * PI * i as f32 / n as f32).cos()))
+        .collect()
+}
+
+/// Precomputed real-DFT `(cos, sin)` tables of shape `[n_fft / 2 + 1, n_fft]`.
+pub fn dft_tables(n_fft: usize) -> (Vec<f32>, Vec<f32>) {
+    let n_bins = n_fft / 2 + 1;
+    let mut cos_t = vec![0.0f32; n_bins * n_fft];
+    let mut sin_t = vec![0.0f32; n_bins * n_fft];
+    for k in 0..n_bins {
+        let step = -2.0 * PI * k as f32 / n_fft as f32;
+        for n in 0..n_fft {
+            let a = step * n as f32;
+            cos_t[k * n_fft + n] = a.cos();
+            sin_t[k * n_fft + n] = a.sin();
+        }
+    }
+    (cos_t, sin_t)
+}
+
 pub fn compute_log_mel_spectrogram(pcm: &AudioPcm, fb: &MelFilterbank) -> Vec<f32> {
     let target_samples = WHISPER_SAMPLE_RATE * WHISPER_CHUNK_SECONDS;
     let num_frames = target_samples / WHISPER_HOP_LENGTH; // 3000
     let n_mels = fb.n_mels;
     let mut out = vec![0.0f32; n_mels * num_frames];
 
-    let window: Vec<f32> = (0..WHISPER_N_FFT)
-        .map(|i| 0.5 * (1.0 - (2.0 * PI * i as f32 / WHISPER_N_FFT as f32).cos()))
-        .collect();
-
-    let mut dft_cos = vec![0.0f32; 201 * 400];
-    let mut dft_sin = vec![0.0f32; 201 * 400];
-    for k in 0..201 {
-        let step = -2.0 * PI * k as f32 / 400.0;
-        for n in 0..400 {
-            let a = step * n as f32;
-            dft_cos[k * 400 + n] = a.cos();
-            dft_sin[k * 400 + n] = a.sin();
-        }
-    }
+    let window = hann_window(WHISPER_N_FFT);
+    let (dft_cos, dft_sin) = dft_tables(WHISPER_N_FFT);
 
     let mut chunk = [0.0f32; WHISPER_N_FFT];
     let mut power = [0.0f32; 201];

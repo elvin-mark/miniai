@@ -1,3 +1,4 @@
+pub(crate) mod attention_common;
 pub mod avx2;
 pub mod avx512;
 pub mod dispatch;
@@ -46,6 +47,17 @@ impl Backend {
             Backend::Avx512 => "avx512",
             Backend::Neon => "neon",
             Backend::Wasm => "wasm",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "scalar" => Some(Backend::Scalar),
+            "avx2" => Some(Backend::Avx2),
+            "avx512" => Some(Backend::Avx512),
+            "neon" => Some(Backend::Neon),
+            "wasm" => Some(Backend::Wasm),
+            _ => None,
         }
     }
 }
@@ -177,14 +189,8 @@ pub fn k() -> &'static Kernels {
 }
 
 pub fn set_backend(name: &str) -> Result<Backend> {
-    let req = match name.trim().to_ascii_lowercase().as_str() {
-        "scalar" => Backend::Scalar,
-        "avx2" => Backend::Avx2,
-        "avx512" => Backend::Avx512,
-        "neon" => Backend::Neon,
-        "wasm" => Backend::Wasm,
-        _ => return Err(Error::InvalidInput(format!("Unknown backend: {name}"))),
-    };
+    let req = Backend::parse(name)
+        .ok_or_else(|| Error::InvalidInput(format!("Unknown backend: {name}")))?;
     let selected = dispatch::select_for(Some(req));
     ACTIVE_KERNELS.store(
         (selected as *const Kernels).cast_mut(),
@@ -211,6 +217,53 @@ unsafe impl<T> Send for SendConstPtr<T> {}
 // SAFETY: Read-only pointer shared across worker threads for the duration of `parallel_for`.
 unsafe impl<T> Sync for SendConstPtr<T> {}
 
+fn parallel_n_range(
+    m: usize,
+    total_n: usize,
+    pool: Option<&ThreadPool>,
+    run_n: &(dyn Fn(usize, usize) + Sync),
+) {
+    if let Some(p) = pool {
+        let nt = p.num_threads();
+        if nt <= 1 || (m == 1 && total_n <= 64) {
+            run_n(0, total_n);
+        } else {
+            let chunk = total_n.div_ceil(nt).max(1);
+            p.parallel_for(0, total_n, chunk, &|s, e, _| run_n(s, e));
+        }
+    } else {
+        run_n(0, total_n);
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn with_avx2_qa_scratch(
+    a: &[f32],
+    m: usize,
+    k_dim: usize,
+    f: impl FnOnce(SendConstPtr<BlockQ8_0>),
+) {
+    let nb = k_dim / MINIAI_BLOCK_SIZE;
+    QA_SCRATCH.with(|cell| {
+        let mut qa = cell.borrow_mut();
+        let need = m * nb;
+        if qa.len() < need {
+            qa.resize(need, BlockQ8_0 { d: 0.0, qs: [0; 32] });
+        }
+        for row in 0..m {
+            // SAFETY: Caller only invokes this when AVX2+FMA backend is active and `k_dim % 32 == 0`.
+            unsafe {
+                avx2::gemm::quantize_row_q8_0(
+                    a.as_ptr().add(row * k_dim),
+                    qa.as_mut_ptr().add(row * nb),
+                    k_dim,
+                );
+            }
+        }
+        f(SendConstPtr(qa.as_ptr()));
+    });
+}
+
 pub fn gemm(
     c: &mut [f32],
     a: &[f32],
@@ -230,28 +283,11 @@ pub fn gemm(
         && matches!(w.dtype, DType::Q8_0 | DType::Q4_0)
         && k_dim.is_multiple_of(MINIAI_BLOCK_SIZE)
     {
-        let nb = k_dim / MINIAI_BLOCK_SIZE;
-        QA_SCRATCH.with(|cell| {
-            let mut qa = cell.borrow_mut();
-            let need = m * nb;
-            if qa.len() < need {
-                qa.resize(need, BlockQ8_0 { d: 0.0, qs: [0; 32] });
-            }
-            for row in 0..m {
-                // SAFETY: Avx2 backend is only active when AVX2+FMA is supported.
-                unsafe {
-                    avx2::gemm::quantize_row_q8_0(
-                        a.as_ptr().add(row * k_dim),
-                        qa.as_mut_ptr().add(row * nb),
-                        k_dim,
-                    );
-                }
-            }
-            let c_ptr = SendPtr(c.as_mut_ptr());
-            let qa_ptr = SendConstPtr(qa.as_ptr());
-            let b_ptr = SendConstPtr(w.as_ptr());
-            let bias_p = SendConstPtr(bias.map_or(std::ptr::null(), |b| b.as_ptr()));
-            let dtype = w.dtype;
+        let c_ptr = SendPtr(c.as_mut_ptr());
+        let b_ptr = SendConstPtr(w.as_ptr());
+        let bias_p = SendConstPtr(bias.map_or(std::ptr::null(), |b| b.as_ptr()));
+        let dtype = w.dtype;
+        with_avx2_qa_scratch(a, m, k_dim, |qa_ptr| {
             let run_n = |start_n: usize, end_n: usize| {
                 let cp = c_ptr;
                 let qp = qa_ptr;
@@ -270,17 +306,7 @@ pub fn gemm(
                     }
                 }
             };
-            if let Some(p) = pool {
-                let nt = p.num_threads();
-                if nt <= 1 || (m == 1 && n <= 64) {
-                    run_n(0, n);
-                } else {
-                    let chunk = n.div_ceil(nt).max(1);
-                    p.parallel_for(0, n, chunk, &|s, e, _| run_n(s, e));
-                }
-            } else {
-                run_n(0, n);
-            }
+            parallel_n_range(m, n, pool, &run_n);
         });
         return;
     }
@@ -335,17 +361,7 @@ pub fn gemm(
         }
     };
 
-    if let Some(p) = pool {
-        let nt = p.num_threads();
-        if nt <= 1 || (m == 1 && n <= 64) {
-            run_n(0, n);
-        } else {
-            let chunk = n.div_ceil(nt).max(1);
-            p.parallel_for(0, n, chunk, &|s, e, _| run_n(s, e));
-        }
-    } else {
-        run_n(0, n);
-    }
+    parallel_n_range(m, n, pool, &run_n);
 }
 
 pub struct GemmProj<'a> {
@@ -400,23 +416,7 @@ pub fn gemm_multi(
     if use_avx2_qa {
         #[cfg(target_arch = "x86_64")]
         {
-            let nb = k_dim / MINIAI_BLOCK_SIZE;
-            QA_SCRATCH.with(|cell| {
-                let mut qa = cell.borrow_mut();
-                let need = m * nb;
-                if qa.len() < need {
-                    qa.resize(need, BlockQ8_0 { d: 0.0, qs: [0; 32] });
-                }
-                for row in 0..m {
-                    unsafe {
-                        avx2::gemm::quantize_row_q8_0(
-                            a.as_ptr().add(row * k_dim),
-                            qa.as_mut_ptr().add(row * nb),
-                            k_dim,
-                        );
-                    }
-                }
-                let qa_ptr = SendConstPtr(qa.as_ptr());
+            with_avx2_qa_scratch(a, m, k_dim, |qa_ptr| {
                 let run_n = |start_n: usize, end_n: usize| {
                     let qp = qa_ptr;
                     let mut offset = 0usize;
@@ -427,6 +427,7 @@ pub fn gemm_multi(
                         if lo < hi {
                             let s = lo - offset;
                             let e = hi - offset;
+                            // SAFETY: Slices within `start_n..end_n` are disjoint; `qa` is valid for `m * nb` blocks.
                             unsafe {
                                 match p.dtype {
                                     DType::Q8_0 => avx2::gemm::gemm_q8_0_qa_n_range(
@@ -442,17 +443,7 @@ pub fn gemm_multi(
                         offset = p_end;
                     }
                 };
-                if let Some(p) = pool {
-                    let nt = p.num_threads();
-                    if nt <= 1 || (m == 1 && total_n <= 64) {
-                        run_n(0, total_n);
-                    } else {
-                        let chunk = total_n.div_ceil(nt).max(1);
-                        p.parallel_for(0, total_n, chunk, &|s, e, _| run_n(s, e));
-                    }
-                } else {
-                    run_n(0, total_n);
-                }
+                parallel_n_range(m, total_n, pool, &run_n);
             });
             return;
         }
@@ -469,6 +460,7 @@ pub fn gemm_multi(
             if lo < hi {
                 let s = lo - offset;
                 let e = hi - offset;
+                // SAFETY: Slices within `start_n..end_n` are disjoint across workers.
                 unsafe {
                     match p.dtype {
                         DType::F32 => (kernels.gemm_f32_n_range)(
@@ -495,17 +487,7 @@ pub fn gemm_multi(
         }
     };
 
-    if let Some(p) = pool {
-        let nt = p.num_threads();
-        if nt <= 1 || (m == 1 && total_n <= 64) {
-            run_n(0, total_n);
-        } else {
-            let chunk = total_n.div_ceil(nt).max(1);
-            p.parallel_for(0, total_n, chunk, &|s, e, _| run_n(s, e));
-        }
-    } else {
-        run_n(0, total_n);
-    }
+    parallel_n_range(m, total_n, pool, &run_n);
 }
 
 pub fn gemm_swiglu(

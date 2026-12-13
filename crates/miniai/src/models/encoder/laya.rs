@@ -4,7 +4,7 @@ use crate::arch::{
 use crate::arena::Arena;
 use crate::error::{Error, Result};
 use crate::format::ArchId;
-use crate::kernels::{attention, gelu, gemm, layernorm, softmax};
+use crate::kernels::{gelu, gemm, layernorm, softmax};
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, vec_add_inplace};
 use crate::models::encoder::modernbert::ModernBertModel;
@@ -27,15 +27,11 @@ pub struct LayaModel {
 }
 
 fn resolve_laya_weight<'a>(file: &'a ModelFile, name: &str) -> Option<Weight<'a>> {
-    file.tensor(name)
-        .or_else(|| file.tensor(&format!("model.{name}")))
+    crate::models::common::resolve_weight_prefixes(file, name, &["model."])
 }
 
 fn resolve_laya_f32<'a>(file: &'a ModelFile, name: &str) -> Result<Option<&'a [f32]>> {
-    match resolve_laya_weight(file, name) {
-        Some(w) => Ok(Some(w.as_f32()?)),
-        None => Ok(None),
-    }
+    crate::models::common::resolve_f32_prefixes(file, name, &["model."])
 }
 
 fn get_temperature(qtype: usize, num_options: usize) -> f32 {
@@ -285,41 +281,24 @@ impl Decider for LayaModel {
                 v.fill(0.0);
             }
 
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src = (s * self.num_heads + nh) * self.head_dim;
-                    let dst = (nh * seq_len + s) * self.head_dim;
-                    q_trans[dst..dst + self.head_dim].copy_from_slice(&q[src..src + self.head_dim]);
-                    k_trans[dst..dst + self.head_dim].copy_from_slice(&k[src..src + self.head_dim]);
-                    v_trans[dst..dst + self.head_dim].copy_from_slice(&v[src..src + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            let _ = scores;
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 attn_scale,
                 false,
                 None,
                 pool,
             );
-
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src = (nh * seq_len + s) * self.head_dim;
-                    let dst = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst..dst + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + self.head_dim]);
-                }
-            }
 
             if let Some(ow) = resolve_laya_weight(file, &format!("head.layers.{l}.self_attn.out_proj.weight")) {
                 let ob = resolve_laya_f32(file, &format!("head.layers.{l}.self_attn.out_proj.bias"))?;
@@ -337,11 +316,7 @@ impl Decider for LayaModel {
             if let Some(l1_w) = resolve_laya_weight(file, &format!("head.layers.{l}.linear1.weight")) {
                 let l1_b = resolve_laya_f32(file, &format!("head.layers.{l}.linear1.bias"))?;
                 gemm(mlp_act, norm_x, l1_w, l1_b, seq_len, inter, h_dim, pool);
-                for v_act in mlp_act.iter_mut() {
-                    if *v_act < 0.0 {
-                        *v_act = 0.0;
-                    }
-                }
+                crate::models::common::relu_inplace(mlp_act);
             }
             if let Some(l2_w) = resolve_laya_weight(file, &format!("head.layers.{l}.linear2.weight")) {
                 let l2_b = resolve_laya_f32(file, &format!("head.layers.{l}.linear2.bias"))?;

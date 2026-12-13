@@ -2,7 +2,7 @@ use crate::arch::{ArchInfo, Architecture, Embedder, arch_info};
 use crate::arena::Arena;
 use crate::error::{Error, Result};
 use crate::format::ArchId;
-use crate::kernels::{GemmProj, attention, gelu, gemm, gemm_multi, layernorm};
+use crate::kernels::{GemmProj, gelu, gemm, gemm_multi, layernorm};
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, rope, vec_add_inplace};
 use crate::processing::tokenizer::TextTokenizer;
@@ -27,23 +27,11 @@ pub struct ModernBertModel {
 }
 
 pub fn resolve_mb_weight<'a>(file: &'a ModelFile, name: &str) -> Option<Weight<'a>> {
-    if let Some(w) = file.tensor(name) {
-        return Some(w);
-    }
-    for prefix in ["model.", "encoder."] {
-        let alt = format!("{prefix}{name}");
-        if let Some(w) = file.tensor(&alt) {
-            return Some(w);
-        }
-    }
-    None
+    crate::models::common::resolve_weight_prefixes(file, name, &["model.", "encoder."])
 }
 
 pub fn resolve_mb_f32<'a>(file: &'a ModelFile, name: &str) -> Result<Option<&'a [f32]>> {
-    match resolve_mb_weight(file, name) {
-        Some(w) => Ok(Some(w.as_f32()?)),
-        None => Ok(None),
-    }
+    crate::models::common::resolve_f32_prefixes(file, name, &["model.", "encoder."])
 }
 
 impl ModernBertModel {
@@ -200,44 +188,24 @@ impl ModernBertModel {
                 rope(&mut k[s * h..(s + 1) * h], self.num_heads, self.head_dim, s, rope_theta);
             }
 
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src_off = (s * self.num_heads + nh) * self.head_dim;
-                    let dst_off = (nh * seq_len + s) * self.head_dim;
-                    q_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&q[src_off..src_off + self.head_dim]);
-                    k_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&k[src_off..src_off + self.head_dim]);
-                    v_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&v[src_off..src_off + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            let _ = scores;
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 attn_scale,
                 false,
                 cur_mask,
                 pool,
             );
-
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src_off = (nh * seq_len + s) * self.head_dim;
-                    let dst_off = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src_off..src_off + self.head_dim]);
-                }
-            }
 
             let wo = resolve_mb_weight(&self.file, &format!("layers.{l}.attn.Wo.weight"))
                 .or_else(|| resolve_mb_weight(&self.file, &format!("layers.{l}.attn.o_proj.weight")))
@@ -280,18 +248,7 @@ impl ModernBertModel {
         }
 
         if let Some(pooled) = out_pooled {
-            for d in 0..h {
-                let mut sum = 0.0f64;
-                for s in 0..seq_len {
-                    sum += h_cur[s * h + d] as f64;
-                }
-                pooled[d] = (sum / seq_len as f64) as f32;
-            }
-            let l2: f64 = pooled[..h].iter().map(|&v| (v as f64) * (v as f64)).sum();
-            let inv = if l2 > 0.0 { (1.0 / l2.sqrt()) as f32 } else { 1.0 };
-            for v in &mut pooled[..h] {
-                *v *= inv;
-            }
+            crate::models::common::mean_pool_and_normalize(h_cur, seq_len, h, pooled);
         }
         Ok(())
     }

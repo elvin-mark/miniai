@@ -2,7 +2,7 @@ use crate::arch::{ArchInfo, Architecture, Classification, VisionClassifier, arch
 use crate::arena::Arena;
 use crate::error::Result;
 use crate::format::ArchId;
-use crate::kernels::{attention, gelu, gemm, layernorm, softmax};
+use crate::kernels::{gelu, gemm, layernorm, softmax};
 use crate::model_file::ModelFile;
 use crate::models::common::{vec_add, vec_add_inplace};
 use crate::processing::image::{decode_image, extract_patches, resize_normalize_planar};
@@ -54,15 +54,7 @@ impl VitModel {
             1e-12
         };
 
-        let labels: Vec<String> = file
-            .vocab_bytes()
-            .map(|b| {
-                String::from_utf8_lossy(b)
-                    .lines()
-                    .map(|l| l.trim_end_matches('\r').to_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let labels = crate::models::common::load_labels(&file);
 
         let arena = Arena::new(64 * 1024 * 1024)?;
 
@@ -144,11 +136,7 @@ impl VisionClassifier for VitModel {
 
         let pool = Some(self.pool.as_ref());
         let proj_w = self.file.require_tensor("vit.embeddings.patch_embeddings.projection.weight")?;
-        let proj_b = self
-            .file
-            .tensor("vit.embeddings.patch_embeddings.projection.bias")
-            .map(|w| w.as_f32())
-            .transpose()?;
+        let proj_b = crate::models::common::opt_f32(&self.file, "vit.embeddings.patch_embeddings.projection.bias")?;
         gemm(patch_embeds, patch_matrix, proj_w, proj_b, num_patches, h, patch_dim, pool);
 
         let cls_tok = self.file.require_tensor("vit.embeddings.cls_token")?.as_f32()?;
@@ -163,51 +151,35 @@ impl VisionClassifier for VitModel {
             &pos_emb[h..seq_len * h],
         );
 
+        let _ = scores;
         for l in 0..self.num_layers {
-            let ln_b_w = self
-                .file
-                .tensor(&format!("vit.encoder.layer.{l}.layernorm_before.weight"))
-                .map(|w| w.as_f32())
-                .transpose()?;
-            let ln_b_b = self
-                .file
-                .tensor(&format!("vit.encoder.layer.{l}.layernorm_before.bias"))
-                .map(|w| w.as_f32())
-                .transpose()?;
+            let ln_b_w = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_before.weight"))?;
+            let ln_b_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_before.bias"))?;
             layernorm(h_norm, h_cur, ln_b_w, ln_b_b, seq_len, h, self.eps);
 
             let qw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.query.weight"))?;
-            let qb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.query.bias")).map(|w| w.as_f32()).transpose()?;
+            let qb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.query.bias"))?;
             gemm(q, h_norm, qw, qb, seq_len, h, h, pool);
 
             let kw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.key.weight"))?;
-            let kb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.key.bias")).map(|w| w.as_f32()).transpose()?;
+            let kb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.key.bias"))?;
             gemm(k, h_norm, kw, kb, seq_len, h, h, pool);
 
             let vw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.value.weight"))?;
-            let vb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.value.bias")).map(|w| w.as_f32()).transpose()?;
+            let vb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.value.bias"))?;
             gemm(v, h_norm, vw, vb, seq_len, h, h, pool);
 
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src = (s * self.num_heads + nh) * self.head_dim;
-                    let dst = (nh * seq_len + s) * self.head_dim;
-                    q_trans[dst..dst + self.head_dim].copy_from_slice(&q[src..src + self.head_dim]);
-                    k_trans[dst..dst + self.head_dim].copy_from_slice(&k[src..src + self.head_dim]);
-                    v_trans[dst..dst + self.head_dim].copy_from_slice(&v[src..src + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 attn_scale,
                 false,
@@ -215,42 +187,33 @@ impl VisionClassifier for VitModel {
                 pool,
             );
 
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src = (nh * seq_len + s) * self.head_dim;
-                    let dst = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst..dst + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + self.head_dim]);
-                }
-            }
-
             let ow = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.output.dense.weight"))?;
-            let ob = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.output.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let ob = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.output.dense.bias"))?;
             gemm(attn_proj, attn_out, ow, ob, seq_len, h, h, pool);
             vec_add_inplace(h_cur, attn_proj);
 
-            let ln_a_w = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_after.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln_a_b = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_after.bias")).map(|w| w.as_f32()).transpose()?;
+            let ln_a_w = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_after.weight"))?;
+            let ln_a_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_after.bias"))?;
             layernorm(h_norm, h_cur, ln_a_w, ln_a_b, seq_len, h, self.eps);
 
             let iw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.intermediate.dense.weight"))?;
-            let ib = self.file.tensor(&format!("vit.encoder.layer.{l}.intermediate.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let ib = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.intermediate.dense.bias"))?;
             gemm(mlp_int, h_norm, iw, ib, seq_len, inter, h, pool);
             gelu(mlp_int);
 
             let out_w = self.file.require_tensor(&format!("vit.encoder.layer.{l}.output.dense.weight"))?;
-            let out_b = self.file.tensor(&format!("vit.encoder.layer.{l}.output.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let out_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.output.dense.bias"))?;
             gemm(attn_proj, mlp_int, out_w, out_b, seq_len, h, inter, pool);
             vec_add_inplace(h_cur, attn_proj);
         }
 
-        let fln_w = self.file.tensor("vit.layernorm.weight").map(|w| w.as_f32()).transpose()?;
-        let fln_b = self.file.tensor("vit.layernorm.bias").map(|w| w.as_f32()).transpose()?;
+        let fln_w = crate::models::common::opt_f32(&self.file, "vit.layernorm.weight")?;
+        let fln_b = crate::models::common::opt_f32(&self.file, "vit.layernorm.bias")?;
         h_norm.copy_from_slice(h_cur);
         layernorm(h_cur, h_norm, fln_w, fln_b, seq_len, h, self.eps);
 
         let cls_w = self.file.require_tensor("classifier.weight")?;
-        let cls_b = self.file.tensor("classifier.bias").map(|w| w.as_f32()).transpose()?;
+        let cls_b = crate::models::common::opt_f32(&self.file, "classifier.bias")?;
         gemm(logits, &h_cur[..h], cls_w, cls_b, 1, self.vocab_size, h, pool);
         softmax(&mut logits[..self.vocab_size], 1, self.vocab_size);
 

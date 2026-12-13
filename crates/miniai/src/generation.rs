@@ -223,8 +223,7 @@ pub fn generate_autoregressive(
         generated += 1;
 
         let piece_str = tok.id_to_token(next_token).unwrap_or("");
-        let decoded = if let Some(bpe_piece) = tok.id_to_token(next_token) {
-            let _ = bpe_piece;
+        let decoded = if !piece_str.is_empty() {
             tok.decode_piece(next_token)
         } else {
             String::new()
@@ -267,4 +266,100 @@ pub fn generate_autoregressive(
         prefill_ms,
         decode_ms,
     })
+}
+
+/// Format `(role, content)` chat turns into a model-specific prompt string.
+pub fn format_chat_messages(
+    arch: crate::format::ArchId,
+    tokenizer: Option<&dyn TextTokenizer>,
+    messages: &[(&str, &str)],
+) -> String {
+    let is_hunyuan = arch == crate::format::ArchId::Hunyuan
+        || tokenizer.is_some_and(|t| t.token_to_id("<｜hy_User｜>").is_some());
+    let has_chatml = !is_hunyuan
+        && tokenizer.is_some_and(|t| t.token_to_id("<|im_start|>").is_some());
+    let has_llama3 = !is_hunyuan
+        && !has_chatml
+        && tokenizer.is_some_and(|t| t.token_to_id("<|start_header_id|>").is_some());
+    let has_gemma_turn = !is_hunyuan
+        && !has_chatml
+        && !has_llama3
+        && tokenizer.is_some_and(|t| t.token_to_id("<|turn>").is_some());
+
+    let mut prompt = String::new();
+    if is_hunyuan {
+        prompt.push_str("<｜hy_begin▁of▁sentence｜>");
+    } else if has_gemma_turn {
+        prompt.push_str("<bos>");
+    }
+
+    for &(role, content) in messages {
+        if is_hunyuan {
+            if role == "system" {
+                prompt.push_str(content);
+                prompt.push_str("<｜hy_place▁holder▁no▁3｜>");
+            } else if role == "assistant" {
+                prompt.push_str("<｜hy_Assistant｜>");
+                prompt.push_str(content);
+                prompt.push_str("<｜hy_place▁holder▁no▁2｜>");
+            } else {
+                prompt.push_str("<｜hy_User｜>");
+                prompt.push_str(content);
+            }
+        } else if has_chatml {
+            prompt.push_str("<|im_start|>");
+            prompt.push_str(role);
+            prompt.push('\n');
+            prompt.push_str(content);
+            prompt.push_str("<|im_end|>\n");
+        } else if has_llama3 {
+            prompt.push_str("<|start_header_id|>");
+            prompt.push_str(role);
+            prompt.push_str("<|end_header_id|>\n\n");
+            prompt.push_str(content);
+            prompt.push_str("<|eot_id|>");
+        } else if has_gemma_turn {
+            let mapped_role = if role == "assistant" { "model" } else { role };
+            prompt.push_str("<|turn>");
+            prompt.push_str(mapped_role);
+            prompt.push('\n');
+            prompt.push_str(content);
+            prompt.push_str("<turn|>\n");
+        } else {
+            prompt.push_str(role);
+            prompt.push_str(": ");
+            prompt.push_str(content);
+            prompt.push('\n');
+        }
+    }
+
+    if is_hunyuan {
+        prompt.push_str("<｜hy_Assistant｜>");
+    } else if has_chatml {
+        prompt.push_str("<|im_start|>assistant\n");
+    } else if has_llama3 {
+        prompt.push_str("<|start_header_id|>assistant<|end_header_id|>\n\n");
+    } else if has_gemma_turn {
+        prompt.push_str("<|turn>model\n");
+    } else {
+        prompt.push_str("assistant: ");
+    }
+    prompt
+}
+
+/// Format a standard translation instruction prompt.
+pub fn format_translation_instruction(
+    text: &str,
+    target_lang: &str,
+    source_lang: Option<&str>,
+) -> String {
+    if let Some(src) = source_lang.filter(|s| !s.is_empty()) {
+        format!(
+            "Translate the following {src} segment into {target_lang}, without additional explanation.\n\n{text}"
+        )
+    } else {
+        format!(
+            "Translate the following segment into {target_lang}, without additional explanation.\n\n{text}"
+        )
+    }
 }

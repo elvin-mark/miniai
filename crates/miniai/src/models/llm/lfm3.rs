@@ -416,26 +416,8 @@ impl Lfm3Model {
     }
 }
 
-fn rmsnorm_inplace(
-    x: &mut [f32],
-    w: &[f32],
-    rows: usize,
-    dim: usize,
-    eps: f32,
-) {
-    let mut tmp = [0.0f32; 256];
-    let mut heap = Vec::new();
-    for r in 0..rows {
-        let row = &mut x[r * dim..(r + 1) * dim];
-        let buf: &mut [f32] = if dim <= 256 {
-            &mut tmp[..dim]
-        } else {
-            heap.resize(dim, 0.0);
-            &mut heap
-        };
-        buf.copy_from_slice(row);
-        rmsnorm(row, buf, Some(w), 1, dim, eps);
-    }
+fn rmsnorm_inplace(x: &mut [f32], w: &[f32], rows: usize, dim: usize, eps: f32) {
+    crate::models::common::rmsnorm_inplace_rows(x, Some(w), rows, dim, eps);
 }
 
 impl Generator for Lfm3Model {

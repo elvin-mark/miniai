@@ -2,7 +2,7 @@ use crate::arch::{ArchInfo, Architecture, Embedder, QaModel, arch_info};
 use crate::arena::Arena;
 use crate::error::{Error, Result};
 use crate::format::ArchId;
-use crate::kernels::{attention, gelu, gemm, layernorm};
+use crate::kernels::{gelu, gemm, layernorm};
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, vec_add_inplace};
 use crate::processing::tokenizer::TextTokenizer;
@@ -188,9 +188,7 @@ impl BertModel {
         embedding_lookup(h_cur, tokens, wte, h);
 
         if let Some(wpe) = resolve_bert_weight(&self.file, "embeddings.position_embeddings.weight", None) {
-            let pos_ids: Vec<u32> = (0..seq_len as u32).collect();
-            embedding_lookup(pos_embed, &pos_ids, wpe, h);
-            vec_add_inplace(h_cur, pos_embed);
+            crate::models::common::add_sequential_embeddings(h_cur, wpe, seq_len, h, pos_embed);
         }
 
         if let Some(tte) = resolve_bert_weight(&self.file, "embeddings.token_type_embeddings.weight", None) {
@@ -232,44 +230,24 @@ impl BertModel {
             let vb = resolve_bert_f32(&self.file, &format!("encoder.layer.{l}.attention.self.value.bias"), Some(l))?;
             gemm(v, h_cur, vw, vb, seq_len, h, h, pool);
 
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src_off = (s * self.num_heads + nh) * self.head_dim;
-                    let dst_off = (nh * seq_len + s) * self.head_dim;
-                    q_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&q[src_off..src_off + self.head_dim]);
-                    k_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&k[src_off..src_off + self.head_dim]);
-                    v_trans[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&v[src_off..src_off + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            let _ = scores;
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 attn_scale,
                 false,
                 None,
                 pool,
             );
-
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src_off = (nh * seq_len + s) * self.head_dim;
-                    let dst_off = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst_off..dst_off + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src_off..src_off + self.head_dim]);
-                }
-            }
 
             let ow = resolve_bert_weight(&self.file, &format!("encoder.layer.{l}.attention.output.dense.weight"), Some(l))
                 .ok_or_else(|| Error::Format(format!("Missing layer {l} attention.output.dense.weight")))?;
@@ -303,18 +281,7 @@ impl BertModel {
         }
 
         if let Some(pooled) = out_pooled {
-            for d in 0..h {
-                let mut sum = 0.0f64;
-                for s in 0..seq_len {
-                    sum += h_cur[s * h + d] as f64;
-                }
-                pooled[d] = (sum / seq_len as f64) as f32;
-            }
-            let l2: f64 = pooled[..h].iter().map(|&v| (v as f64) * (v as f64)).sum();
-            let inv = if l2 > 0.0 { (1.0 / l2.sqrt()) as f32 } else { 1.0 };
-            for v in &mut pooled[..h] {
-                *v *= inv;
-            }
+            crate::models::common::mean_pool_and_normalize(h_cur, seq_len, h, pooled);
         }
         Ok(())
     }

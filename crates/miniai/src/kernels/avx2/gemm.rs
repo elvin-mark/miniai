@@ -1,22 +1,10 @@
 #![cfg(target_arch = "x86_64")]
 
+use super::norm_act::hsum256_ps;
 use crate::format::MINIAI_BLOCK_SIZE;
 use crate::tensor::{BlockQ4_0, BlockQ8_0};
 use std::arch::x86_64::*;
 use std::ops::Range;
-
-#[target_feature(enable = "avx2,fma")]
-#[inline]
-unsafe fn hsum256_ps(v: __m256) -> f32 {
-    let vlow = _mm256_castps256_ps128(v);
-    let vhigh = _mm256_extractf128_ps::<1>(v);
-    let mut sum = _mm_add_ps(vlow, vhigh);
-    let shuf = _mm_movehdup_ps(sum);
-    sum = _mm_add_ps(sum, shuf);
-    let shuf2 = _mm_movehl_ps(sum, sum);
-    sum = _mm_add_ss(sum, shuf2);
-    _mm_cvtss_f32(sum)
-}
 
 #[target_feature(enable = "avx2,fma")]
 #[inline]
@@ -93,7 +81,11 @@ unsafe fn dot_avx2_pair_vec_preabs(qb: __m256i, qa: __m256i, ax: __m256i, ones: 
 
 #[target_feature(enable = "avx2,fma")]
 #[inline]
-unsafe fn unpack_q4_0_block(b: &BlockQ4_0, mask256: __m256i, offset256: __m256i) -> __m256i {
+pub(super) unsafe fn unpack_q4_0_block(
+    b: &BlockQ4_0,
+    mask256: __m256i,
+    offset256: __m256i,
+) -> __m256i {
     // SAFETY: `b.qs` has 16 bytes.
     let raw = unsafe { _mm_loadu_si128(b.qs.as_ptr().cast::<__m128i>()) };
     let hi = _mm_srli_epi16::<4>(raw);
@@ -424,10 +416,6 @@ pub unsafe fn gemm_q8_0_n_range(
     k: usize,
 ) {
     let nb = k / MINIAI_BLOCK_SIZE;
-    let b_blocks = b.cast::<BlockQ8_0>();
-    let ones = _mm256_set1_epi16(1);
-
-    // Stack buffer for common K <= 16384 (nb <= 512), heap fallback for larger K
     let mut stack_qa = [BlockQ8_0 { d: 0.0, qs: [0; 32] }; 512];
     let mut heap_qa = Vec::new();
     let qa_ptr = if nb <= stack_qa.len() {
@@ -441,74 +429,16 @@ pub unsafe fn gemm_q8_0_n_range(
     unsafe {
         for row in 0..m {
             quantize_row_q8_0_avx2(a.add(row * k), qa_ptr, k);
-            let c_row = c.add(row * n_stride);
-            let mut n = n_range.start;
-
-            while n + 4 <= n_range.end {
-                let b0 = b_blocks.add(n * nb);
-                let b1 = b_blocks.add((n + 1) * nb);
-                let b2 = b_blocks.add((n + 2) * nb);
-                let b3 = b_blocks.add((n + 3) * nb);
-
-                let mut acc0 = _mm256_setzero_ps();
-                let mut acc1 = _mm256_setzero_ps();
-                let mut acc2 = _mm256_setzero_ps();
-                let mut acc3 = _mm256_setzero_ps();
-
-                for blk in 0..nb {
-                    let qa_b = &*qa_ptr.add(blk);
-                    let qa = _mm256_loadu_si256(qa_b.qs.as_ptr().cast::<__m256i>());
-                    let da = qa_b.d;
-
-                    let qb0 = &*b0.add(blk);
-                    let qb1 = &*b1.add(blk);
-                    let qb2 = &*b2.add(blk);
-                    let qb3 = &*b3.add(blk);
-
-                    let v0 = _mm256_loadu_si256(qb0.qs.as_ptr().cast::<__m256i>());
-                    let v1 = _mm256_loadu_si256(qb1.qs.as_ptr().cast::<__m256i>());
-                    let v2 = _mm256_loadu_si256(qb2.qs.as_ptr().cast::<__m256i>());
-                    let v3 = _mm256_loadu_si256(qb3.qs.as_ptr().cast::<__m256i>());
-
-                    let d0 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v0, qa, ones));
-                    let d1 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v1, qa, ones));
-                    let d2 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v2, qa, ones));
-                    let d3 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v3, qa, ones));
-
-                    acc0 = _mm256_fmadd_ps(d0, _mm256_set1_ps(da * qb0.d), acc0);
-                    acc1 = _mm256_fmadd_ps(d1, _mm256_set1_ps(da * qb1.d), acc1);
-                    acc2 = _mm256_fmadd_ps(d2, _mm256_set1_ps(da * qb2.d), acc2);
-                    acc3 = _mm256_fmadd_ps(d3, _mm256_set1_ps(da * qb3.d), acc3);
-                }
-
-                let sums = [
-                    hsum256_ps(acc0),
-                    hsum256_ps(acc1),
-                    hsum256_ps(acc2),
-                    hsum256_ps(acc3),
-                ];
-                for (j, &s) in sums.iter().enumerate() {
-                    let bv = if bias.is_null() { 0.0 } else { *bias.add(n + j) };
-                    *c_row.add(n + j) = s + bv;
-                }
-                n += 4;
-            }
-
-            while n < n_range.end {
-                let b0 = b_blocks.add(n * nb);
-                let mut acc0 = _mm256_setzero_ps();
-                for blk in 0..nb {
-                    let qa_b = &*qa_ptr.add(blk);
-                    let qa = _mm256_loadu_si256(qa_b.qs.as_ptr().cast::<__m256i>());
-                    let qb0 = &*b0.add(blk);
-                    let v0 = _mm256_loadu_si256(qb0.qs.as_ptr().cast::<__m256i>());
-                    let d0 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v0, qa, ones));
-                    acc0 = _mm256_fmadd_ps(d0, _mm256_set1_ps(qa_b.d * qb0.d), acc0);
-                }
-                let bv = if bias.is_null() { 0.0 } else { *bias.add(n) };
-                *c_row.add(n) = hsum256_ps(acc0) + bv;
-                n += 1;
-            }
+            gemm_q8_0_qa_n_range(
+                c.add(row * n_stride),
+                qa_ptr,
+                b,
+                bias,
+                1,
+                n_stride,
+                n_range.clone(),
+                k,
+            );
         }
     }
 }
@@ -702,11 +632,6 @@ pub unsafe fn gemm_q4_0_n_range(
     k: usize,
 ) {
     let nb = k / MINIAI_BLOCK_SIZE;
-    let b_blocks = b.cast::<BlockQ4_0>();
-    let ones = _mm256_set1_epi16(1);
-    let mask256 = _mm256_set1_epi8(0x0F);
-    let offset256 = _mm256_set1_epi8(8);
-
     let mut stack_qa = [BlockQ8_0 { d: 0.0, qs: [0; 32] }; 512];
     let mut heap_qa = Vec::new();
     let qa_ptr = if nb <= stack_qa.len() {
@@ -720,74 +645,16 @@ pub unsafe fn gemm_q4_0_n_range(
     unsafe {
         for row in 0..m {
             quantize_row_q8_0_avx2(a.add(row * k), qa_ptr, k);
-            let c_row = c.add(row * n_stride);
-            let mut n = n_range.start;
-
-            while n + 4 <= n_range.end {
-                let b0 = b_blocks.add(n * nb);
-                let b1 = b_blocks.add((n + 1) * nb);
-                let b2 = b_blocks.add((n + 2) * nb);
-                let b3 = b_blocks.add((n + 3) * nb);
-
-                let mut acc0 = _mm256_setzero_ps();
-                let mut acc1 = _mm256_setzero_ps();
-                let mut acc2 = _mm256_setzero_ps();
-                let mut acc3 = _mm256_setzero_ps();
-
-                for blk in 0..nb {
-                    let qa_b = &*qa_ptr.add(blk);
-                    let qa = _mm256_loadu_si256(qa_b.qs.as_ptr().cast::<__m256i>());
-                    let da = qa_b.d;
-
-                    let qb0 = &*b0.add(blk);
-                    let qb1 = &*b1.add(blk);
-                    let qb2 = &*b2.add(blk);
-                    let qb3 = &*b3.add(blk);
-
-                    let v0 = unpack_q4_0_block(qb0, mask256, offset256);
-                    let v1 = unpack_q4_0_block(qb1, mask256, offset256);
-                    let v2 = unpack_q4_0_block(qb2, mask256, offset256);
-                    let v3 = unpack_q4_0_block(qb3, mask256, offset256);
-
-                    let d0 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v0, qa, ones));
-                    let d1 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v1, qa, ones));
-                    let d2 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v2, qa, ones));
-                    let d3 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v3, qa, ones));
-
-                    acc0 = _mm256_fmadd_ps(d0, _mm256_set1_ps(da * qb0.d), acc0);
-                    acc1 = _mm256_fmadd_ps(d1, _mm256_set1_ps(da * qb1.d), acc1);
-                    acc2 = _mm256_fmadd_ps(d2, _mm256_set1_ps(da * qb2.d), acc2);
-                    acc3 = _mm256_fmadd_ps(d3, _mm256_set1_ps(da * qb3.d), acc3);
-                }
-
-                let sums = [
-                    hsum256_ps(acc0),
-                    hsum256_ps(acc1),
-                    hsum256_ps(acc2),
-                    hsum256_ps(acc3),
-                ];
-                for (j, &s) in sums.iter().enumerate() {
-                    let bv = if bias.is_null() { 0.0 } else { *bias.add(n + j) };
-                    *c_row.add(n + j) = s + bv;
-                }
-                n += 4;
-            }
-
-            while n < n_range.end {
-                let b0 = b_blocks.add(n * nb);
-                let mut acc0 = _mm256_setzero_ps();
-                for blk in 0..nb {
-                    let qa_b = &*qa_ptr.add(blk);
-                    let qa = _mm256_loadu_si256(qa_b.qs.as_ptr().cast::<__m256i>());
-                    let qb0 = &*b0.add(blk);
-                    let v0 = unpack_q4_0_block(qb0, mask256, offset256);
-                    let d0 = _mm256_cvtepi32_ps(dot_avx2_pair_vec(v0, qa, ones));
-                    acc0 = _mm256_fmadd_ps(d0, _mm256_set1_ps(qa_b.d * qb0.d), acc0);
-                }
-                let bv = if bias.is_null() { 0.0 } else { *bias.add(n) };
-                *c_row.add(n) = hsum256_ps(acc0) + bv;
-                n += 1;
-            }
+            gemm_q4_0_qa_n_range(
+                c.add(row * n_stride),
+                qa_ptr,
+                b,
+                bias,
+                1,
+                n_stride,
+                n_range.clone(),
+                k,
+            );
         }
     }
 }

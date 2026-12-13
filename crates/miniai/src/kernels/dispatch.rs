@@ -29,43 +29,6 @@ mod x86 {
     use super::*;
     use crate::kernels::{avx2, avx512};
 
-    unsafe fn avx2_gemm_f32(
-        c: *mut f32,
-        a: *const f32,
-        b: *const f32,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        // SAFETY: Only installed after `is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")`.
-        unsafe { avx2::gemm::gemm_f32_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
-    unsafe fn avx2_gemm_q8(
-        c: *mut f32,
-        a: *const f32,
-        b: *const u8,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        unsafe { avx2::gemm::gemm_q8_0_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
-    unsafe fn avx2_gemm_q4(
-        c: *mut f32,
-        a: *const f32,
-        b: *const u8,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        unsafe { avx2::gemm::gemm_q4_0_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
     fn avx2_rmsnorm(
         out: &mut [f32],
         x: &[f32],
@@ -225,9 +188,9 @@ mod x86 {
 
     pub static AVX2_KERNELS: Kernels = Kernels {
         backend: Backend::Avx2,
-        gemm_f32_n_range: avx2_gemm_f32,
-        gemm_q8_0_n_range: avx2_gemm_q8,
-        gemm_q4_0_n_range: avx2_gemm_q4,
+        gemm_f32_n_range: avx2::gemm::gemm_f32_n_range,
+        gemm_q8_0_n_range: avx2::gemm::gemm_q8_0_n_range,
+        gemm_q4_0_n_range: avx2::gemm::gemm_q4_0_n_range,
         rmsnorm_range: avx2_rmsnorm,
         layernorm_range: avx2_layernorm,
         silu: avx2_silu,
@@ -242,42 +205,6 @@ mod x86 {
         gqa_prefill: avx2_gqa_prefill,
     };
 
-    unsafe fn avx512_gemm_f32(
-        c: *mut f32,
-        a: *const f32,
-        b: *const f32,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        unsafe { avx512::gemm::gemm_f32_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
-    unsafe fn avx512_gemm_q8(
-        c: *mut f32,
-        a: *const f32,
-        b: *const u8,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        unsafe { avx512::gemm::gemm_q8_0_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
-    unsafe fn avx512_gemm_q4(
-        c: *mut f32,
-        a: *const f32,
-        b: *const u8,
-        bias: *const f32,
-        m: usize,
-        n_stride: usize,
-        n_range: std::ops::Range<usize>,
-        k: usize,
-    ) {
-        unsafe { avx512::gemm::gemm_q4_0_n_range(c, a, b, bias, m, n_stride, n_range, k) };
-    }
     fn avx512_rmsnorm(
         out: &mut [f32],
         x: &[f32],
@@ -390,9 +317,9 @@ mod x86 {
 
     pub static AVX512_KERNELS: Kernels = Kernels {
         backend: Backend::Avx512,
-        gemm_f32_n_range: avx512_gemm_f32,
-        gemm_q8_0_n_range: avx512_gemm_q8,
-        gemm_q4_0_n_range: avx512_gemm_q4,
+        gemm_f32_n_range: avx512::gemm::gemm_f32_n_range,
+        gemm_q8_0_n_range: avx512::gemm::gemm_q8_0_n_range,
+        gemm_q4_0_n_range: avx512::gemm::gemm_q4_0_n_range,
         rmsnorm_range: avx512_rmsnorm,
         layernorm_range: avx2_layernorm,
         silu: avx2_silu,
@@ -533,15 +460,8 @@ pub fn select_for(requested: Option<Backend>) -> &'static Kernels {
 }
 
 pub fn auto_select() -> &'static Kernels {
-    let env_req = std::env::var("MINIAI_BACKEND").ok().and_then(|s| {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "scalar" => Some(Backend::Scalar),
-            "avx2" => Some(Backend::Avx2),
-            "avx512" => Some(Backend::Avx512),
-            "neon" => Some(Backend::Neon),
-            "wasm" => Some(Backend::Wasm),
-            _ => None,
-        }
-    });
+    let env_req = std::env::var("MINIAI_BACKEND")
+        .ok()
+        .and_then(|s| Backend::parse(&s));
     select_for(env_req)
 }

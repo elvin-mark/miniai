@@ -320,22 +320,21 @@ impl ModelFile {
             .ok_or_else(|| Error::Format(format!("Missing required tensor '{name}'")))
     }
 
-    pub fn vocab_bytes(&self) -> Option<&[u8]> {
-        if self.header.vocab_size_bytes == 0 {
+    fn section_slice(&self, offset: u64, size: u64) -> Option<&[u8]> {
+        if size == 0 {
             return None;
         }
-        let start = self.header.vocab_offset as usize;
-        let end = start + self.header.vocab_size_bytes as usize;
+        let start = offset as usize;
+        let end = start + size as usize;
         Some(&self.backing.as_slice()[start..end])
     }
 
+    pub fn vocab_bytes(&self) -> Option<&[u8]> {
+        self.section_slice(self.header.vocab_offset, self.header.vocab_size_bytes)
+    }
+
     pub fn mel_bytes(&self) -> Option<&[u8]> {
-        if self.header.mel_size_bytes == 0 {
-            return None;
-        }
-        let start = self.header.mel_offset as usize;
-        let end = start + self.header.mel_size_bytes as usize;
-        Some(&self.backing.as_slice()[start..end])
+        self.section_slice(self.header.mel_offset, self.header.mel_size_bytes)
     }
 
     pub fn split_bpe_vocab_and_merges(&self) -> Option<(&[u8], Option<&[u8]>)> {

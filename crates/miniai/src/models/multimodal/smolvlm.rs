@@ -3,7 +3,7 @@ use crate::error::{Error, Result};
 use crate::format::{ArchId, DType};
 use crate::generation::GenParams;
 use crate::kernels::sampling::sample_token_ex;
-use crate::kernels::{attention, gelu, gemm, layernorm};
+use crate::kernels::{gelu, gemm, layernorm};
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, resolve_weight, vec_add_inplace};
 use crate::models::llm::llama::LlamaModel;
@@ -98,23 +98,7 @@ impl SmolVlmModel {
         );
 
         let mut patch_matrix = vec![0.0f32; num_patches * patch_dim];
-        let mut patch_row = 0usize;
-        for py in (0..img_size).step_by(patch_size) {
-            for px in (0..img_size).step_by(patch_size) {
-                let dst = &mut patch_matrix[patch_row * patch_dim..(patch_row + 1) * patch_dim];
-                let mut idx = 0usize;
-                for c in 0..3 {
-                    let plane = &planar[c * img_size * img_size..];
-                    for y in 0..patch_size {
-                        let src_off = (py + y) * img_size + px;
-                        dst[idx..idx + patch_size]
-                            .copy_from_slice(&plane[src_off..src_off + patch_size]);
-                        idx += patch_size;
-                    }
-                }
-                patch_row += 1;
-            }
-        }
+        crate::models::common::extract_planar_patches(&planar, img_size, patch_size, &mut patch_matrix);
 
         let mut h_cur = vec![0.0f32; num_patches * vision_dim];
         gemm(
@@ -241,41 +225,24 @@ impl SmolVlmModel {
             gemm(&mut k, &h_norm, kw, kb, num_patches, vision_dim, vision_dim, pool);
             gemm(&mut v, &h_norm, vw, vb, num_patches, vision_dim, vision_dim, pool);
 
-            for s in 0..num_patches {
-                for hd in 0..num_heads {
-                    let src = (s * num_heads + hd) * head_dim;
-                    let dst = (hd * num_patches + s) * head_dim;
-                    q_trans[dst..dst + head_dim].copy_from_slice(&q[src..src + head_dim]);
-                    k_trans[dst..dst + head_dim].copy_from_slice(&k[src..src + head_dim]);
-                    v_trans[dst..dst + head_dim].copy_from_slice(&v[src..src + head_dim]);
-                }
-            }
-
-            attention(
+            let _ = &mut scores;
+            crate::models::common::mha_attention(
+                &mut attn_out,
+                &q,
+                &k,
+                &v,
+                &mut q_trans,
+                &mut k_trans,
+                &mut v_trans,
                 &mut attn_out_trans,
-                Some(&mut scores),
-                &q_trans,
-                &k_trans,
-                &v_trans,
-                1,
+                num_patches,
                 num_heads,
-                num_patches,
-                num_patches,
                 head_dim,
                 attn_scale,
                 false,
                 None,
                 pool,
             );
-
-            for hd in 0..num_heads {
-                for s in 0..num_patches {
-                    let src = (hd * num_patches + s) * head_dim;
-                    let dst = (s * num_heads + hd) * head_dim;
-                    attn_out[dst..dst + head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + head_dim]);
-                }
-            }
 
             let ow = sv_weight(
                 file,

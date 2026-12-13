@@ -442,111 +442,66 @@ fn handle_unload(
     )
 }
 
-fn format_chat_prompt(model: &Model, messages: &[Value]) -> String {
-    let is_hunyuan = model.arch() == ArchId::Hunyuan
-        || model
-            .tokenizer()
-            .is_some_and(|t| t.token_to_id("<｜hy_User｜>").is_some());
-    let has_chatml = !is_hunyuan
-        && model
-            .tokenizer()
-            .is_some_and(|t| t.token_to_id("<|im_start|>").is_some());
-    let has_llama3 = !is_hunyuan
-        && !has_chatml
-        && model
-            .tokenizer()
-            .is_some_and(|t| t.token_to_id("<|start_header_id|>").is_some());
-    let has_gemma_turn = !is_hunyuan
-        && !has_chatml
-        && !has_llama3
-        && model
-            .tokenizer()
-            .is_some_and(|t| t.token_to_id("<|turn>").is_some());
+const TEXT_GEN_ARCHS: &[&str] = &[
+    "hunyuan",
+    "gemma4",
+    "lfm3",
+    "lfm3_omni",
+    "lfm2_moe",
+    "qwen3",
+    "nanbeige",
+    "llama",
+    "smollm2",
+    "gpt2",
+];
 
-    let mut prompt = String::new();
-    if is_hunyuan {
-        prompt.push_str("<｜hy_begin▁of▁sentence｜>");
-    } else if has_gemma_turn {
-        prompt.push_str("<bos>");
-    }
-    for msg in messages {
-        let role = msg.get("role").and_then(Value::as_str).unwrap_or("user");
-        let content_owned: String;
-        let content = if let Some(s) = msg.get("content").and_then(Value::as_str) {
-            s
-        } else if let Some(arr) = msg.get("content").and_then(Value::as_array) {
-            let mut parts: Vec<String> = Vec::new();
-            for p in arr {
-                let kind = p.get("type").and_then(Value::as_str).unwrap_or("");
-                if kind == "image_url" || kind == "image" {
-                    if has_gemma_turn {
-                        parts.push("<|image|>".to_string());
-                    } else if model.arch() == ArchId::SmolVlm {
-                        parts.push("<fake_token_around_image><global-img><image><fake_token_around_image>".to_string());
+fn format_chat_prompt(model: &Model, messages: &[Value]) -> String {
+    let has_gemma_turn = model.arch() != ArchId::Hunyuan
+        && model
+            .tokenizer()
+            .is_some_and(|t| {
+                t.token_to_id("<｜hy_User｜>").is_none()
+                    && t.token_to_id("<|im_start|>").is_none()
+                    && t.token_to_id("<|start_header_id|>").is_none()
+                    && t.token_to_id("<|turn>").is_some()
+            });
+
+    let owned: Vec<(&str, String)> = messages
+        .iter()
+        .map(|msg| {
+            let role = msg.get("role").and_then(Value::as_str).unwrap_or("user");
+            let content = if let Some(s) = msg.get("content").and_then(Value::as_str) {
+                s.to_string()
+            } else if let Some(arr) = msg.get("content").and_then(Value::as_array) {
+                let mut parts: Vec<String> = Vec::new();
+                for p in arr {
+                    let kind = p.get("type").and_then(Value::as_str).unwrap_or("");
+                    if kind == "image_url" || kind == "image" {
+                        if has_gemma_turn {
+                            parts.push("<|image|>".to_string());
+                        } else if model.arch() == ArchId::SmolVlm {
+                            parts.push(
+                                "<fake_token_around_image><global-img><image><fake_token_around_image>"
+                                    .to_string(),
+                            );
+                        }
+                    } else if kind == "input_audio" || kind == "audio" {
+                        if has_gemma_turn {
+                            parts.push("<|audio|>".to_string());
+                        }
+                    } else if let Some(txt) = p.get("text").and_then(Value::as_str) {
+                        parts.push(txt.to_string());
                     }
-                } else if kind == "input_audio" || kind == "audio" {
-                    if has_gemma_turn {
-                        parts.push("<|audio|>".to_string());
-                    }
-                } else if let Some(txt) = p.get("text").and_then(Value::as_str) {
-                    parts.push(txt.to_string());
                 }
-            }
-            content_owned = parts.join("\n");
-            &content_owned
-        } else {
-            ""
-        };
-        if is_hunyuan {
-            if role == "system" {
-                prompt.push_str(content);
-                prompt.push_str("<｜hy_place▁holder▁no▁3｜>");
-            } else if role == "assistant" {
-                prompt.push_str("<｜hy_Assistant｜>");
-                prompt.push_str(content);
-                prompt.push_str("<｜hy_place▁holder▁no▁2｜>");
+                parts.join("\n")
             } else {
-                prompt.push_str("<｜hy_User｜>");
-                prompt.push_str(content);
-            }
-        } else if has_chatml {
-            prompt.push_str("<|im_start|>");
-            prompt.push_str(role);
-            prompt.push('\n');
-            prompt.push_str(content);
-            prompt.push_str("<|im_end|>\n");
-        } else if has_llama3 {
-            prompt.push_str("<|start_header_id|>");
-            prompt.push_str(role);
-            prompt.push_str("<|end_header_id|>\n\n");
-            prompt.push_str(content);
-            prompt.push_str("<|eot_id|>");
-        } else if has_gemma_turn {
-            let mapped_role = if role == "assistant" { "model" } else { role };
-            prompt.push_str("<|turn>");
-            prompt.push_str(mapped_role);
-            prompt.push('\n');
-            prompt.push_str(content);
-            prompt.push_str("<turn|>\n");
-        } else {
-            prompt.push_str(role);
-            prompt.push_str(": ");
-            prompt.push_str(content);
-            prompt.push('\n');
-        }
-    }
-    if is_hunyuan {
-        prompt.push_str("<｜hy_Assistant｜>");
-    } else if has_chatml {
-        prompt.push_str("<|im_start|>assistant\n");
-    } else if has_llama3 {
-        prompt.push_str("<|start_header_id|>assistant<|end_header_id|>\n\n");
-    } else if has_gemma_turn {
-        prompt.push_str("<|turn>model\n");
-    } else {
-        prompt.push_str("assistant: ");
-    }
-    prompt
+                String::new()
+            };
+            (role, content)
+        })
+        .collect();
+    let pairs: Vec<(&str, &str)> = owned.iter().map(|(r, c)| (*r, c.as_str())).collect();
+    miniai::generation::format_chat_messages(model.arch(), model.tokenizer().as_deref(), &pairs)
 }
 
 fn decode_base64(input: &str) -> Option<Vec<u8>> {
@@ -888,10 +843,10 @@ fn handle_embeddings(
         model_id.as_deref(),
         req.keep_alive,
         |stream, model, entry| {
-            let mut items = Vec::with_capacity(inputs.len());
-            for (idx, text) in inputs.iter().enumerate() {
-                let vec = match model.embed_text(text) {
-                    Ok(v) => v,
+            let mut embeddings = Vec::with_capacity(inputs.len());
+            for text in &inputs {
+                match model.embed_text(text) {
+                    Ok(v) => embeddings.push(v),
                     Err(e) => {
                         return send_error(
                             stream,
@@ -901,19 +856,9 @@ fn handle_embeddings(
                             req.keep_alive,
                         );
                     }
-                };
-                let nums: Vec<String> = vec.iter().map(|v| format!("{v:.6}")).collect();
-                items.push(format!(
-                    "{{\"object\":\"embedding\",\"index\":{idx},\"embedding\":[{}]}}",
-                    nums.join(",")
-                ));
+                }
             }
-            let id_j = json_str(&entry.id);
-            let body = format!(
-                "{{\"object\":\"list\",\"data\":[{}],\"model\":{id_j},\"usage\":{{\"prompt_tokens\":0,\"total_tokens\":0}}}}",
-                items.join(",")
-            );
-            send_json(stream, 200, &body, req.keep_alive)
+            send_embedding_list(stream, &entry.id, &embeddings, req.keep_alive)
         },
     )
 }
@@ -953,18 +898,7 @@ fn handle_translate(
     let model_id = find_model_by_archs(
         state,
         val.get("model").and_then(Value::as_str),
-        &[
-            "hunyuan",
-            "gemma4",
-            "lfm3",
-            "lfm3_omni",
-            "lfm2_moe",
-            "qwen3",
-            "nanbeige",
-            "llama",
-            "smollm2",
-            "gpt2",
-        ],
+        TEXT_GEN_ARCHS,
     );
     let text = val.get("text").and_then(Value::as_str).unwrap_or("");
     let source = val
@@ -996,22 +930,16 @@ fn handle_translate(
     };
 
     with_model(stream, state, model_id.as_deref(), req.keep_alive, |stream, model, entry| {
-        let instruction = if source.eq_ignore_ascii_case("auto") || source.is_empty() {
-            format!(
-                "Translate the following segment into {target}, without additional explanation.\n\n{text}"
-            )
+        let src_opt = if source.eq_ignore_ascii_case("auto") || source.is_empty() {
+            None
         } else {
-            format!(
-                "Translate the following {source} segment into {target}, without additional explanation.\n\n{text}"
-            )
+            Some(source)
         };
-        let prompt = format_chat_prompt(
-            model,
-            &[json::parse(&format!(
-                "{{\"role\":\"user\",\"content\":{}}}",
-                json_str(&instruction)
-            ))
-            .unwrap_or(Value::Null)],
+        let instruction = miniai::generation::format_translation_instruction(text, target, src_opt);
+        let prompt = miniai::generation::format_chat_messages(
+            model.arch(),
+            model.tokenizer().as_deref(),
+            &[("user", &instruction)],
         );
         let created = now_ms() / 1000;
         let id_j = json_str(&entry.id);
@@ -1071,29 +999,52 @@ fn handle_translate(
 }
 
 fn json_value_to_string(v: &Value) -> String {
-    match v {
-        Value::Null => "null".to_string(),
-        Value::Bool(b) => b.to_string(),
-        Value::Number(n) => {
-            if n.fract() == 0.0 && n.abs() < (i64::MAX as f64) {
-                format!("{}", *n as i64)
-            } else {
-                format!("{n}")
-            }
-        }
-        Value::String(s) => json_str(s),
-        Value::Array(arr) => {
-            let items: Vec<String> = arr.iter().map(json_value_to_string).collect();
-            format!("[{}]", items.join(","))
-        }
-        Value::Object(map) => {
-            let items: Vec<String> = map
-                .iter()
-                .map(|(k, val)| format!("{}:{}", json_str(k), json_value_to_string(val)))
-                .collect();
-            format!("{{{}}}", items.join(","))
-        }
+    v.to_json_string()
+}
+
+fn send_embedding_list(
+    stream: &mut TcpStream,
+    model_id: &str,
+    embeddings: &[Vec<f32>],
+    keep_alive: bool,
+) -> io::Result<()> {
+    let mut items = Vec::with_capacity(embeddings.len());
+    for (idx, vec) in embeddings.iter().enumerate() {
+        let nums: Vec<String> = vec.iter().map(|v| format!("{v:.6}")).collect();
+        items.push(format!(
+            "{{\"object\":\"embedding\",\"index\":{idx},\"embedding\":[{}]}}",
+            nums.join(",")
+        ));
     }
+    let id_j = json_str(model_id);
+    let body = format!(
+        "{{\"object\":\"list\",\"data\":[{}],\"model\":{id_j},\"usage\":{{\"prompt_tokens\":0,\"total_tokens\":0}}}}",
+        items.join(",")
+    );
+    send_json(stream, 200, &body, keep_alive)
+}
+
+fn send_class_scores(
+    stream: &mut TcpStream,
+    model_id: &str,
+    key: &str,
+    items: &[miniai::arch::Classification],
+    keep_alive: bool,
+) -> io::Result<()> {
+    let mut formatted = Vec::with_capacity(items.len());
+    for c in items {
+        let lbl = json_str(&c.label);
+        formatted.push(format!(
+            "{{\"class_id\":{},\"label\":{lbl},\"score\":{:.4}}}",
+            c.class_id, c.score
+        ));
+    }
+    let id_j = json_str(model_id);
+    let body = format!(
+        "{{\"model\":{id_j},\"{key}\":[{}]}}",
+        formatted.join(",")
+    );
+    send_json(stream, 200, &body, keep_alive)
 }
 
 fn handle_decide(stream: &mut TcpStream, req: &HttpRequest, state: &ServerState) -> io::Result<()> {
@@ -1599,22 +1550,7 @@ fn handle_vision_classifications(
         model_id.as_deref(),
         req.keep_alive,
         |stream, model, entry| match model.classify(img_bytes, top_k) {
-            Ok(cls) => {
-                let mut items = Vec::with_capacity(cls.len());
-                for c in &cls {
-                    let lbl = json_str(&c.label);
-                    items.push(format!(
-                        "{{\"class_id\":{},\"label\":{lbl},\"score\":{:.4}}}",
-                        c.class_id, c.score
-                    ));
-                }
-                let id_j = json_str(&entry.id);
-                let body = format!(
-                    "{{\"model\":{id_j},\"classifications\":[{}]}}",
-                    items.join(",")
-                );
-                send_json(stream, 200, &body, req.keep_alive)
-            }
+            Ok(cls) => send_class_scores(stream, &entry.id, "classifications", &cls, req.keep_alive),
             Err(e) => send_error(stream, 400, &e.to_string(), "invalid_request_error", req.keep_alive),
         },
     )
@@ -1661,19 +1597,7 @@ fn handle_vision_zero_shot(
         model_id.as_deref(),
         req.keep_alive,
         |stream, model, entry| match model.zero_shot(img_bytes, &labels) {
-            Ok(res) => {
-                let mut items = Vec::with_capacity(res.len());
-                for r in &res {
-                    let lbl = json_str(&r.label);
-                    items.push(format!(
-                        "{{\"class_id\":{},\"label\":{lbl},\"score\":{:.4}}}",
-                        r.class_id, r.score
-                    ));
-                }
-                let id_j = json_str(&entry.id);
-                let body = format!("{{\"model\":{id_j},\"results\":[{}]}}", items.join(","));
-                send_json(stream, 200, &body, req.keep_alive)
-            }
+            Ok(res) => send_class_scores(stream, &entry.id, "results", &res, req.keep_alive),
             Err(e) => send_error(stream, 400, &e.to_string(), "invalid_request_error", req.keep_alive),
         },
     )
@@ -1701,15 +1625,7 @@ fn handle_image_embeddings(
         model_id.as_deref(),
         req.keep_alive,
         |stream, model, entry| match model.embed_image(img_bytes) {
-            Ok(vec) => {
-                let nums: Vec<String> = vec.iter().map(|v| format!("{v:.6}")).collect();
-                let id_j = json_str(&entry.id);
-                let body = format!(
-                    "{{\"object\":\"list\",\"data\":[{{\"object\":\"embedding\",\"index\":0,\"embedding\":[{}]}}],\"model\":{id_j},\"usage\":{{\"prompt_tokens\":0,\"total_tokens\":0}}}}",
-                    nums.join(",")
-                );
-                send_json(stream, 200, &body, req.keep_alive)
-            }
+            Ok(vec) => send_embedding_list(stream, &entry.id, &[vec], req.keep_alive),
             Err(e) => send_error(stream, 400, &e.to_string(), "invalid_request_error", req.keep_alive),
         },
     )
@@ -1742,15 +1658,7 @@ fn handle_audio_embeddings(
         model_id.as_deref(),
         req.keep_alive,
         |stream, model, entry| match model.embed_audio(wav_bytes) {
-            Ok(vec) => {
-                let nums: Vec<String> = vec.iter().map(|v| format!("{v:.6}")).collect();
-                let id_j = json_str(&entry.id);
-                let body = format!(
-                    "{{\"object\":\"list\",\"data\":[{{\"object\":\"embedding\",\"index\":0,\"embedding\":[{}]}}],\"model\":{id_j},\"usage\":{{\"prompt_tokens\":0,\"total_tokens\":0}}}}",
-                    nums.join(",")
-                );
-                send_json(stream, 200, &body, req.keep_alive)
-            }
+            Ok(vec) => send_embedding_list(stream, &entry.id, &[vec], req.keep_alive),
             Err(e) => send_error(stream, 400, &e.to_string(), "invalid_request_error", req.keep_alive),
         },
     )

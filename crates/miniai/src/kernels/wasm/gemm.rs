@@ -6,7 +6,7 @@ use std::arch::wasm32::*;
 use std::ops::Range;
 
 #[inline]
-fn hsum_v128(v: v128) -> f32 {
+pub(super) fn hsum_v128(v: v128) -> f32 {
     f32x4_extract_lane::<0>(v)
         + f32x4_extract_lane::<1>(v)
         + f32x4_extract_lane::<2>(v)

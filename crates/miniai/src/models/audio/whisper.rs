@@ -3,7 +3,7 @@ use crate::arena::Arena;
 use crate::error::{Error, Result};
 use crate::format::ArchId;
 use crate::kernels::{
-    attention, conv1d, gelu, gemm, layernorm, sinusoidal_pos_embedding, softmax,
+    conv1d, gelu, gemm, layernorm, sinusoidal_pos_embedding, softmax,
 };
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, vec_add_inplace};
@@ -193,12 +193,13 @@ impl WhisperModel {
         }
 
         if let Some(pos_w) = resolve_whisper_weight(&self.file, "encoder.embed_positions.weight") {
-            let pos_ids: Vec<u32> = (0..conv2_len as u32).collect();
-            embedding_lookup(pos_emb, &pos_ids, pos_w, h);
+            crate::models::common::add_sequential_embeddings(h_cur, pos_w, conv2_len, h, pos_emb);
         } else {
             sinusoidal_pos_embedding(pos_emb, conv2_len, h);
+            vec_add_inplace(h_cur, pos_emb);
         }
-        vec_add_inplace(h_cur, pos_emb);
+
+        let _ = scores;
 
         for l in 0..self.num_layers {
             let ln1_w = resolve_whisper_f32(&self.file, &format!("encoder.layers.{l}.self_attn_layer_norm.weight"))?;
@@ -219,41 +220,23 @@ impl WhisperModel {
             let vb = resolve_whisper_f32(&self.file, &format!("encoder.layers.{l}.self_attn.v_proj.bias"))?;
             gemm(v, ln_x, vw, vb, conv2_len, h, h, pool);
 
-            for s in 0..conv2_len {
-                for nh in 0..self.num_heads {
-                    let src = (s * self.num_heads + nh) * self.head_dim;
-                    let dst = (nh * conv2_len + s) * self.head_dim;
-                    q_trans[dst..dst + self.head_dim].copy_from_slice(&q[src..src + self.head_dim]);
-                    k_trans[dst..dst + self.head_dim].copy_from_slice(&k[src..src + self.head_dim]);
-                    v_trans[dst..dst + self.head_dim].copy_from_slice(&v[src..src + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                conv2_len,
                 self.num_heads,
-                conv2_len,
-                conv2_len,
                 self.head_dim,
                 attn_scale,
                 false,
                 None,
                 pool,
             );
-
-            for nh in 0..self.num_heads {
-                for s in 0..conv2_len {
-                    let src = (nh * conv2_len + s) * self.head_dim;
-                    let dst = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst..dst + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + self.head_dim]);
-                }
-            }
 
             let ow = resolve_whisper_weight(&self.file, &format!("encoder.layers.{l}.self_attn.out_proj.weight"))
                 .ok_or_else(|| Error::Format(format!("Missing encoder layer {l} out_proj")))?;

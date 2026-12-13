@@ -4,7 +4,7 @@ use crate::arch::{ArchInfo, Architecture, TextToSpeech, arch_info};
 use crate::error::{Error, Result};
 use crate::format::ArchId;
 use crate::kernels::{
-    attention, bilstm, conv1d, conv_transpose1d, gelu, gemm, layernorm, leaky_relu,
+    bilstm, conv1d, conv_transpose1d, gelu, gemm, layernorm, leaky_relu,
 };
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, vec_add_inplace};
@@ -25,17 +25,10 @@ pub struct KokoroModel {
 }
 
 fn req_tensor<'a>(file: &'a ModelFile, name: &str) -> Result<Weight<'a>> {
-    file.tensor(name)
-        .ok_or_else(|| Error::Format(format!("Missing Kokoro tensor: {name}")))
+    file.require_tensor(name)
 }
 
-fn req_f32<'a>(file: &'a ModelFile, name: &str) -> Result<&'a [f32]> {
-    req_tensor(file, name)?.as_f32()
-}
-
-fn opt_f32<'a>(file: &'a ModelFile, name: &str) -> Result<Option<&'a [f32]>> {
-    file.tensor(name).map(|w| w.as_f32()).transpose()
-}
+use crate::models::common::{opt_f32, req_f32};
 
 fn transpose_2d(src: &[f32], rows: usize, cols: usize) -> Vec<f32> {
     let mut dst = vec![0.0f32; rows * cols];
@@ -141,11 +134,8 @@ impl KokoroModel {
 
         let mut emb = vec![0.0f32; seq_len * emb_dim];
         embedding_lookup(&mut emb, tokens, emb_w, emb_dim);
-        let pos_ids: Vec<u32> = (0..seq_len as u32).collect();
-        let mut pos_emb = vec![0.0f32; seq_len * emb_dim];
-        embedding_lookup(&mut pos_emb, &pos_ids, pos_w, emb_dim);
-        vec_add_inplace(&mut emb, &pos_emb);
         let mut type0 = vec![0.0f32; emb_dim];
+        crate::models::common::add_sequential_embeddings(&mut emb, pos_w, seq_len, emb_dim, &mut type0);
         embedding_lookup(&mut type0, &[0u32], tok_type_w, emb_dim);
         for i in 0..seq_len {
             vec_add_inplace(&mut emb[i * emb_dim..(i + 1) * emb_dim], &type0);
@@ -211,46 +201,29 @@ impl KokoroModel {
         let mut scores = vec![0.0f32; self.num_heads * seq_len * seq_len];
         let scale = 1.0 / (self.head_dim as f32).sqrt();
 
+        let _ = &mut scores;
         for _ in 0..self.num_layers {
             gemm(&mut q, &hidden, q_w, q_b, seq_len, hdim, hdim, pool);
             gemm(&mut k, &hidden, k_w, k_b, seq_len, hdim, hdim, pool);
             gemm(&mut v, &hidden, v_w, v_b, seq_len, hdim, hdim, pool);
 
-            for s in 0..seq_len {
-                for h in 0..self.num_heads {
-                    let src = (s * self.num_heads + h) * self.head_dim;
-                    let dst = (h * seq_len + s) * self.head_dim;
-                    q_trans[dst..dst + self.head_dim].copy_from_slice(&q[src..src + self.head_dim]);
-                    k_trans[dst..dst + self.head_dim].copy_from_slice(&k[src..src + self.head_dim]);
-                    v_trans[dst..dst + self.head_dim].copy_from_slice(&v[src..src + self.head_dim]);
-                }
-            }
-
-            attention(
+            crate::models::common::mha_attention(
+                &mut attn_out,
+                &q,
+                &k,
+                &v,
+                &mut q_trans,
+                &mut k_trans,
+                &mut v_trans,
                 &mut attn_trans,
-                Some(&mut scores),
-                &q_trans,
-                &k_trans,
-                &v_trans,
-                1,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 scale,
                 false,
                 None,
                 pool,
             );
-
-            for h in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src = (h * seq_len + s) * self.head_dim;
-                    let dst = (s * self.num_heads + h) * self.head_dim;
-                    attn_out[dst..dst + self.head_dim]
-                        .copy_from_slice(&attn_trans[src..src + self.head_dim]);
-                }
-            }
 
             gemm(&mut proj_out, &attn_out, o_w, o_b, seq_len, hdim, hdim, pool);
             vec_add_inplace(&mut proj_out, &hidden);
@@ -538,115 +511,65 @@ impl KokoroModel {
         let shared_ch = transpose_2d(&shared_out, total_frames, 512);
         let up_frames = total_frames * 2;
 
-        // F0 branch: 512 -> 512 -> 256 (upsample) -> 256 -> 1
-        let mut f0_0 = vec![0.0f32; 512 * total_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.F0.0",
-            &mut f0_0,
-            &shared_ch,
-            s_prosody,
-            512,
-            512,
-            total_frames,
-            false,
-            pool,
-        )?;
-        let mut f0_1 = vec![0.0f32; 256 * up_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.F0.1",
-            &mut f0_1,
-            &f0_0,
-            s_prosody,
-            512,
-            256,
-            total_frames,
-            true,
-            pool,
-        )?;
-        let mut f0_2 = vec![0.0f32; 256 * up_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.F0.2",
-            &mut f0_2,
-            &f0_1,
-            s_prosody,
-            256,
-            256,
-            up_frames,
-            false,
-            pool,
-        )?;
-        let mut f0 = vec![0.0f32; up_frames];
-        conv1d(
-            &mut f0,
-            &f0_2,
-            req_f32(&self.file, "predictor.F0_proj.weight")?,
-            opt_f32(&self.file, "predictor.F0_proj.bias")?,
-            256,
-            1,
-            up_frames,
-            1,
-            1,
-            0,
-            pool,
-        );
+        let run_prosody_branch = |name: &str| -> Result<Vec<f32>> {
+            let mut b0 = vec![0.0f32; 512 * total_frames];
+            adain_resblk1d(
+                &self.file,
+                &format!("predictor.{name}.0"),
+                &mut b0,
+                &shared_ch,
+                s_prosody,
+                512,
+                512,
+                total_frames,
+                false,
+                pool,
+            )?;
+            let mut b1 = vec![0.0f32; 256 * up_frames];
+            adain_resblk1d(
+                &self.file,
+                &format!("predictor.{name}.1"),
+                &mut b1,
+                &b0,
+                s_prosody,
+                512,
+                256,
+                total_frames,
+                true,
+                pool,
+            )?;
+            let mut b2 = vec![0.0f32; 256 * up_frames];
+            adain_resblk1d(
+                &self.file,
+                &format!("predictor.{name}.2"),
+                &mut b2,
+                &b1,
+                s_prosody,
+                256,
+                256,
+                up_frames,
+                false,
+                pool,
+            )?;
+            let mut proj = vec![0.0f32; up_frames];
+            conv1d(
+                &mut proj,
+                &b2,
+                req_f32(&self.file, &format!("predictor.{name}_proj.weight"))?,
+                opt_f32(&self.file, &format!("predictor.{name}_proj.bias"))?,
+                256,
+                1,
+                up_frames,
+                1,
+                1,
+                0,
+                pool,
+            );
+            Ok(proj)
+        };
 
-        // N branch: 512 -> 512 -> 256 (upsample) -> 256 -> 1
-        let mut n_0 = vec![0.0f32; 512 * total_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.N.0",
-            &mut n_0,
-            &shared_ch,
-            s_prosody,
-            512,
-            512,
-            total_frames,
-            false,
-            pool,
-        )?;
-        let mut n_1 = vec![0.0f32; 256 * up_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.N.1",
-            &mut n_1,
-            &n_0,
-            s_prosody,
-            512,
-            256,
-            total_frames,
-            true,
-            pool,
-        )?;
-        let mut n_2 = vec![0.0f32; 256 * up_frames];
-        adain_resblk1d(
-            &self.file,
-            "predictor.N.2",
-            &mut n_2,
-            &n_1,
-            s_prosody,
-            256,
-            256,
-            up_frames,
-            false,
-            pool,
-        )?;
-        let mut n_amp = vec![0.0f32; up_frames];
-        conv1d(
-            &mut n_amp,
-            &n_2,
-            req_f32(&self.file, "predictor.N_proj.weight")?,
-            opt_f32(&self.file, "predictor.N_proj.bias")?,
-            256,
-            1,
-            up_frames,
-            1,
-            1,
-            0,
-            pool,
-        );
+        let f0 = run_prosody_branch("F0")?;
+        let n_amp = run_prosody_branch("N")?;
 
         Ok((asr_aligned, f0, n_amp, total_frames))
     }
@@ -896,26 +819,30 @@ impl KokoroModel {
         }
 
         let rb_kernels = [3usize, 7, 11];
-        let mut rb0_accum = vec![0.0f32; 256 * up0_len];
-        let mut rb0_out = vec![0.0f32; 256 * up0_len];
-        for (j, &kern) in rb_kernels.iter().enumerate() {
-            adain_resblock1(
-                &self.file,
-                &format!("decoder.generator.resblocks.{j}"),
-                &mut rb0_out,
-                &up0,
-                s_decoder,
-                256,
-                up0_len,
-                kern,
-                [1, 3, 5],
-                pool,
-            )?;
-            vec_add_inplace(&mut rb0_accum, &rb0_out);
-        }
-        for v in rb0_accum.iter_mut() {
-            *v /= 3.0;
-        }
+        let run_mrf = |base_idx: usize, ch: usize, len: usize, inp: &[f32]| -> Result<Vec<f32>> {
+            let mut accum = vec![0.0f32; ch * len];
+            let mut out = vec![0.0f32; ch * len];
+            for (j, &kern) in rb_kernels.iter().enumerate() {
+                adain_resblock1(
+                    &self.file,
+                    &format!("decoder.generator.resblocks.{}", base_idx + j),
+                    &mut out,
+                    inp,
+                    s_decoder,
+                    ch,
+                    len,
+                    kern,
+                    [1, 3, 5],
+                    pool,
+                )?;
+                vec_add_inplace(&mut accum, &out);
+            }
+            for v in accum.iter_mut() {
+                *v /= 3.0;
+            }
+            Ok(accum)
+        };
+        let mut rb0_accum = run_mrf(0, 256, up0_len, &up0)?;
 
         // Stage 1: 256 -> 128, upsample 6x + ReflectionPad1d(1, 0)
         leaky_relu(&mut rb0_accum, 0.1);
@@ -979,26 +906,7 @@ impl KokoroModel {
             }
         }
 
-        let mut rb1_accum = vec![0.0f32; 128 * up1_len];
-        let mut rb1_out = vec![0.0f32; 128 * up1_len];
-        for (j, &kern) in rb_kernels.iter().enumerate() {
-            adain_resblock1(
-                &self.file,
-                &format!("decoder.generator.resblocks.{}", 3 + j),
-                &mut rb1_out,
-                &up1,
-                s_decoder,
-                128,
-                up1_len,
-                kern,
-                [1, 3, 5],
-                pool,
-            )?;
-            vec_add_inplace(&mut rb1_accum, &rb1_out);
-        }
-        for v in rb1_accum.iter_mut() {
-            *v /= 3.0;
-        }
+        let mut rb1_accum = run_mrf(3, 128, up1_len, &up1)?;
 
         // Conv Post: 128 -> 22, k=7, p=3
         leaky_relu(&mut rb1_accum, 0.01);

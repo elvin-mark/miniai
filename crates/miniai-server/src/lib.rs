@@ -35,27 +35,38 @@ impl Drop for ServerHandle {
     }
 }
 
-pub fn spawn_server(config: ServerConfig) -> Result<ServerHandle> {
+fn bind_server_state(
+    config: ServerConfig,
+) -> Result<(TcpListener, SocketAddr, Arc<ServerState>)> {
     let bind_addr = format!("{}:{}", config.host, config.port);
     let listener = TcpListener::bind(&bind_addr).map_err(Error::Io)?;
     let addr = listener.local_addr().map_err(Error::Io)?;
     let state = Arc::new(ServerState::new(config)?);
+    Ok((listener, addr, state))
+}
+
+fn serve_loop(listener: TcpListener, state: Arc<ServerState>, stop: Option<Arc<AtomicBool>>) {
+    for incoming in listener.incoming() {
+        if stop.as_ref().is_some_and(|s| s.load(Ordering::Acquire)) {
+            break;
+        }
+        let Ok(stream) = incoming else {
+            continue;
+        };
+        let st = Arc::clone(&state);
+        std::thread::spawn(move || {
+            handle_connection(stream, st);
+        });
+    }
+}
+
+pub fn spawn_server(config: ServerConfig) -> Result<ServerHandle> {
+    let (listener, addr, state) = bind_server_state(config)?;
     let stop = Arc::new(AtomicBool::new(false));
     let stop_bg = Arc::clone(&stop);
 
     let join = std::thread::spawn(move || {
-        for incoming in listener.incoming() {
-            if stop_bg.load(Ordering::Acquire) {
-                break;
-            }
-            let Ok(stream) = incoming else {
-                continue;
-            };
-            let st = Arc::clone(&state);
-            std::thread::spawn(move || {
-                handle_connection(stream, st);
-            });
-        }
+        serve_loop(listener, state, Some(stop_bg));
     });
 
     Ok(ServerHandle {
@@ -66,10 +77,7 @@ pub fn spawn_server(config: ServerConfig) -> Result<ServerHandle> {
 }
 
 pub fn start_server(config: ServerConfig) -> Result<()> {
-    let bind_addr = format!("{}:{}", config.host, config.port);
-    let listener = TcpListener::bind(&bind_addr).map_err(Error::Io)?;
-    let addr = listener.local_addr().map_err(Error::Io)?;
-    let state = Arc::new(ServerState::new(config)?);
+    let (listener, addr, state) = bind_server_state(config)?;
     let model_count = state.entries.read().map_or(0, |g| g.len());
     miniai_log!(
         LogLevel::Info,
@@ -79,15 +87,7 @@ pub fn start_server(config: ServerConfig) -> Result<()> {
         model_count
     );
 
-    for incoming in listener.incoming() {
-        let Ok(stream) = incoming else {
-            continue;
-        };
-        let st = Arc::clone(&state);
-        std::thread::spawn(move || {
-            handle_connection(stream, st);
-        });
-    }
+    serve_loop(listener, state, None);
     Ok(())
 }
 

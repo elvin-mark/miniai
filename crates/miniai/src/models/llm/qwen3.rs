@@ -291,14 +291,12 @@ impl Generator for Qwen3Model {
 
     fn prefill(&mut self, tokens: &[u32], start_pos: usize, logits: &mut [f32]) -> Result<()> {
         let prompt_len = tokens.len();
-        if prompt_len == 0 || start_pos + prompt_len > self.max_seq_len {
-            return Err(Error::InvalidInput("Prompt exceeds max_seq_len".into()));
-        }
-        for &t in tokens {
-            if (t as usize) >= self.vocab_size {
-                return Err(Error::InvalidInput("Token ID out of range".into()));
-            }
-        }
+        crate::models::common::validate_prefill_tokens(
+            tokens,
+            start_pos,
+            self.max_seq_len,
+            self.vocab_size,
+        )?;
 
         self.arena.reset();
         let h = self.hidden_dim;

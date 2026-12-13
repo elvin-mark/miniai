@@ -117,46 +117,38 @@ impl Model {
         self.arch_impl.embedder().map(|e| e.embedding_dim())
     }
 
-    pub fn embed_text(&mut self, text: &str) -> Result<Vec<f32>> {
+    fn embed_with(
+        &mut self,
+        f: impl FnOnce(&mut dyn crate::arch::Embedder, &mut [f32]) -> Result<()>,
+    ) -> Result<Vec<f32>> {
         let arch = self.arch();
         let emb = self
             .arch_impl
             .embedder()
             .ok_or_else(|| registry::ensure_supported_err(arch))?;
         let mut out = vec![0.0f32; emb.embedding_dim()];
-        emb.embed_text(text, &mut out)?;
+        f(emb, &mut out)?;
         Ok(out)
+    }
+
+    pub fn embed_text(&mut self, text: &str) -> Result<Vec<f32>> {
+        self.embed_with(|emb, out| emb.embed_text(text, out))
     }
 
     pub fn embed_image(&mut self, image_bytes: &[u8]) -> Result<Vec<f32>> {
-        let arch = self.arch();
-        let emb = self
-            .arch_impl
-            .embedder()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        let mut out = vec![0.0f32; emb.embedding_dim()];
-        emb.embed_image(image_bytes, &mut out)?;
-        Ok(out)
+        self.embed_with(|emb, out| emb.embed_image(image_bytes, out))
     }
 
     pub fn embed_audio(&mut self, wav_bytes: &[u8]) -> Result<Vec<f32>> {
-        let arch = self.arch();
-        let emb = self
-            .arch_impl
-            .embedder()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        let mut out = vec![0.0f32; emb.embedding_dim()];
-        emb.embed_audio(wav_bytes, &mut out)?;
-        Ok(out)
+        self.embed_with(|emb, out| emb.embed_audio(wav_bytes, out))
     }
 
     pub fn qa(&mut self, context: &str, question: &str) -> Result<String> {
         let arch = self.arch();
-        let qa = self
-            .arch_impl
+        self.arch_impl
             .qa()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        qa.answer(context, question)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .answer(context, question)
     }
 
     pub fn decide(
@@ -167,56 +159,50 @@ impl Model {
         descriptions: Option<&[&str]>,
     ) -> Result<LayaDecision> {
         let arch = self.arch();
-        let dec = self
-            .arch_impl
+        self.arch_impl
             .decider()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        dec.decide(state, question, options, descriptions)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .decide(state, question, options, descriptions)
     }
 
     pub fn classify(&mut self, image_bytes: &[u8], top_k: usize) -> Result<Vec<Classification>> {
         let arch = self.arch();
-        let cls = self
-            .arch_impl
+        self.arch_impl
             .classifier()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        cls.classify(image_bytes, top_k)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .classify(image_bytes, top_k)
     }
 
     pub fn detect(&mut self, image_bytes: &[u8], threshold: f32) -> Result<Vec<Detection>> {
         let arch = self.arch();
-        let det = self
-            .arch_impl
+        self.arch_impl
             .detector()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        det.detect(image_bytes, threshold)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .detect(image_bytes, threshold)
     }
 
     pub fn zero_shot(&mut self, image_bytes: &[u8], labels: &[&str]) -> Result<Vec<Classification>> {
         let arch = self.arch();
-        let zs = self
-            .arch_impl
+        self.arch_impl
             .zero_shot()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        zs.zero_shot(image_bytes, labels)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .zero_shot(image_bytes, labels)
     }
 
     pub fn transcribe_wav(&mut self, wav_bytes: &[u8]) -> Result<String> {
         let arch = self.arch();
-        let tr = self
-            .arch_impl
+        self.arch_impl
             .transcriber()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        tr.transcribe_wav(wav_bytes)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .transcribe_wav(wav_bytes)
     }
 
     pub fn synthesize(&mut self, text: &str, voice: &str, speed: f32) -> Result<(Vec<f32>, u32)> {
         let arch = self.arch();
-        let tts = self
-            .arch_impl
+        self.arch_impl
             .tts()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        tts.synthesize(text, voice, speed)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .synthesize(text, voice, speed)
     }
 
     pub fn generate_vlm(
@@ -228,11 +214,10 @@ impl Model {
         cb: TokenCallback<'_>,
     ) -> Result<()> {
         let arch = self.arch();
-        let vlm = self
-            .arch_impl
+        self.arch_impl
             .vlm()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        vlm.generate_vlm(image_bytes, prompt, max_tokens, params, cb)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .generate_vlm(image_bytes, prompt, max_tokens, params, cb)
     }
 
     pub fn generate_multimodal(
@@ -245,10 +230,9 @@ impl Model {
         cb: TokenCallback<'_>,
     ) -> Result<()> {
         let arch = self.arch();
-        let vlm = self
-            .arch_impl
+        self.arch_impl
             .vlm()
-            .ok_or_else(|| registry::ensure_supported_err(arch))?;
-        vlm.generate_multimodal(image_bytes, audio_bytes, prompt, max_tokens, params, cb)
+            .ok_or_else(|| registry::ensure_supported_err(arch))?
+            .generate_multimodal(image_bytes, audio_bytes, prompt, max_tokens, params, cb)
     }
 }

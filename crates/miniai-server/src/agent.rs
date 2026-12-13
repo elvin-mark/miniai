@@ -63,42 +63,8 @@ fn load_rules(explicit: Option<&PathBuf>) -> String {
 }
 
 fn format_agent_prompt(model: &Model, msgs: &[AgentMsg]) -> String {
-    let has_chatml = model
-        .tokenizer()
-        .is_some_and(|t| t.token_to_id("<|im_start|>").is_some());
-    let has_llama3 = model
-        .tokenizer()
-        .is_some_and(|t| t.token_to_id("<|start_header_id|>").is_some());
-
-    let mut out = String::new();
-    for m in msgs {
-        if has_chatml {
-            out.push_str("<|im_start|>");
-            out.push_str(m.role);
-            out.push('\n');
-            out.push_str(&m.content);
-            out.push_str("<|im_end|>\n");
-        } else if has_llama3 {
-            out.push_str("<|start_header_id|>");
-            out.push_str(m.role);
-            out.push_str("<|end_header_id|>\n\n");
-            out.push_str(&m.content);
-            out.push_str("<|eot_id|>");
-        } else {
-            out.push_str(m.role);
-            out.push_str(": ");
-            out.push_str(&m.content);
-            out.push('\n');
-        }
-    }
-    if has_chatml {
-        out.push_str("<|im_start|>assistant\n");
-    } else if has_llama3 {
-        out.push_str("<|start_header_id|>assistant<|end_header_id|>\n\n");
-    } else {
-        out.push_str("assistant: ");
-    }
-    out
+    let pairs: Vec<(&str, &str)> = msgs.iter().map(|m| (m.role, m.content.as_str())).collect();
+    miniai::generation::format_chat_messages(model.arch(), model.tokenizer().as_deref(), &pairs)
 }
 
 #[derive(Debug, Clone)]

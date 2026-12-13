@@ -413,14 +413,7 @@ impl EmbeddingGemmaModel {
         }
 
         let mut pooled = vec![0.0f32; h];
-        let inv_seq = 1.0 / seq_len as f32;
-        for d in 0..h {
-            let mut acc = 0.0f64;
-            for s in 0..seq_len {
-                acc += f64::from(x[s * h + d]);
-            }
-            pooled[d] = (acc as f32) * inv_seq;
-        }
+        crate::models::common::mean_pool_rows(x, seq_len, h, &mut pooled);
 
         let _ = (seq_len, h);
 
@@ -440,20 +433,7 @@ impl EmbeddingGemmaModel {
             pooled
         };
 
-        let target = if out_dim > 0 { out_dim } else { DEFAULT_OUT_DIM };
-        let dim = target.min(final_vec.len());
-        let sum_sq: f64 = final_vec[..dim]
-            .iter()
-            .map(|&v| f64::from(v) * f64::from(v))
-            .sum();
-        let mut out = vec![0.0f32; target];
-        if sum_sq > 0.0 {
-            let inv = 1.0 / (sum_sq.sqrt() as f32);
-            for i in 0..dim {
-                out[i] = final_vec[i] * inv;
-            }
-        }
-        Ok(out)
+        Ok(l2_normalize_to_dim(&final_vec, out_dim))
     }
 
     pub fn embed_image_bytes(&mut self, image_bytes: &[u8], out_dim: usize) -> Result<Vec<f32>> {
@@ -497,21 +477,7 @@ impl EmbeddingGemmaModel {
         );
 
         let mut patch_flat = vec![0.0f32; num_patches * patch_dim];
-        for py in 0..patch_grid {
-            for px in 0..patch_grid {
-                let p_idx = py * patch_grid + px;
-                let dst = &mut patch_flat[p_idx * patch_dim..(p_idx + 1) * patch_dim];
-                let mut idx = 0;
-                for c in 0..3 {
-                    let plane = &planar[c * img_size * img_size..];
-                    for y in 0..patch_size {
-                        let src_off = (py * patch_size + y) * img_size + px * patch_size;
-                        dst[idx..idx + patch_size].copy_from_slice(&plane[src_off..src_off + patch_size]);
-                        idx += patch_size;
-                    }
-                }
-            }
-        }
+        crate::models::common::extract_planar_patches(&planar, img_size, patch_size, &mut patch_flat);
 
         let mut h = vec![0.0f32; num_patches * v_hidden];
         if let Some(pw) = patch_proj_w {
@@ -551,14 +517,7 @@ impl EmbeddingGemmaModel {
         }
 
         let mut pooled = vec![0.0f32; v_hidden];
-        let inv_p = 1.0 / num_patches as f32;
-        for d in 0..v_hidden {
-            let mut acc = 0.0f64;
-            for p in 0..num_patches {
-                acc += f64::from(h[p * v_hidden + d]);
-            }
-            pooled[d] = (acc as f32) * inv_p;
-        }
+        crate::models::common::mean_pool_rows(&h, num_patches, v_hidden, &mut pooled);
 
         let p1 = eg_tensor(&self.file, "embed_vision.embedding_projection.weight")
             .or_else(|| eg_tensor(&self.file, "embed_vision.embedding_projection"));
@@ -592,20 +551,7 @@ impl EmbeddingGemmaModel {
             pooled
         };
 
-        let target = if out_dim > 0 { out_dim } else { DEFAULT_OUT_DIM };
-        let dim = target.min(final_vec.len());
-        let sum_sq: f64 = final_vec[..dim]
-            .iter()
-            .map(|&v| f64::from(v) * f64::from(v))
-            .sum();
-        let mut out = vec![0.0f32; target];
-        if sum_sq > 0.0 {
-            let inv = 1.0 / (sum_sq.sqrt() as f32);
-            for i in 0..dim {
-                out[i] = final_vec[i] * inv;
-            }
-        }
-        Ok(out)
+        Ok(l2_normalize_to_dim(&final_vec, out_dim))
     }
 
     fn encode_image_tokens(&mut self, image_bytes: &[u8]) -> Result<(Vec<f32>, usize)> {
@@ -683,20 +629,7 @@ impl EmbeddingGemmaModel {
             (0..DEFAULT_OUT_DIM).map(|i| pooled_mel[i % n_mels]).collect()
         };
 
-        let target = if out_dim > 0 { out_dim } else { DEFAULT_OUT_DIM };
-        let dim = target.min(final_vec.len());
-        let sum_sq: f64 = final_vec[..dim]
-            .iter()
-            .map(|&v| f64::from(v) * f64::from(v))
-            .sum();
-        let mut out = vec![0.0f32; target];
-        if sum_sq > 0.0 {
-            let inv = 1.0 / (sum_sq.sqrt() as f32);
-            for i in 0..dim {
-                out[i] = final_vec[i] * inv;
-            }
-        }
-        Ok(out)
+        Ok(l2_normalize_to_dim(&final_vec, out_dim))
     }
 
     fn encode_audio_tokens(&mut self, pcm: &[f32]) -> Result<(Vec<f32>, usize)> {
@@ -1518,26 +1451,17 @@ pub(crate) fn encode_gemma4_audio_tokens(
     Ok((lm_seq, n_total))
 }
 
-fn rmsnorm_inplace(
-    x: &mut [f32],
-    w: &[f32],
-    rows: usize,
-    dim: usize,
-    eps: f32,
-) {
-    let mut tmp = [0.0f32; 256];
-    let mut heap = Vec::new();
-    for r in 0..rows {
-        let row = &mut x[r * dim..(r + 1) * dim];
-        let buf: &mut [f32] = if dim <= 256 {
-            &mut tmp[..dim]
-        } else {
-            heap.resize(dim, 0.0);
-            &mut heap
-        };
-        buf.copy_from_slice(row);
-        rmsnorm(row, buf, Some(w), 1, dim, eps);
-    }
+fn l2_normalize_to_dim(src: &[f32], out_dim: usize) -> Vec<f32> {
+    let target = if out_dim > 0 { out_dim } else { DEFAULT_OUT_DIM };
+    let dim = target.min(src.len());
+    let mut out = vec![0.0f32; target];
+    out[..dim].copy_from_slice(&src[..dim]);
+    crate::models::common::l2_normalize(&mut out[..dim]);
+    out
+}
+
+fn rmsnorm_inplace(x: &mut [f32], w: &[f32], rows: usize, dim: usize, eps: f32) {
+    crate::models::common::rmsnorm_inplace_rows(x, Some(w), rows, dim, eps);
 }
 
 impl Embedder for EmbeddingGemmaModel {

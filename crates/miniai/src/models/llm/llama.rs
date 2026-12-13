@@ -236,14 +236,22 @@ impl LlamaModel {
                 let vi = &v[i * kvd..(i + 1) * kvd];
 
                 if q_norm_w.is_some() {
-                    let mut tmp = vec![0.0f32; h];
-                    tmp.copy_from_slice(qi);
-                    rmsnorm(qi, &tmp, q_norm_w, self.num_heads, self.head_dim, self.eps);
+                    crate::models::common::rmsnorm_inplace_rows(
+                        qi,
+                        q_norm_w,
+                        self.num_heads,
+                        self.head_dim,
+                        self.eps,
+                    );
                 }
                 if k_norm_w.is_some() {
-                    let mut tmp = vec![0.0f32; kvd];
-                    tmp.copy_from_slice(ki);
-                    rmsnorm(ki, &tmp, k_norm_w, self.num_kv_heads, self.head_dim, self.eps);
+                    crate::models::common::rmsnorm_inplace_rows(
+                        ki,
+                        k_norm_w,
+                        self.num_kv_heads,
+                        self.head_dim,
+                        self.eps,
+                    );
                 }
 
                 rope(qi, self.num_heads, self.head_dim, pos, self.rope_theta);
@@ -342,14 +350,12 @@ impl Generator for LlamaModel {
 
     fn prefill(&mut self, tokens: &[u32], start_pos: usize, logits: &mut [f32]) -> Result<()> {
         let prompt_len = tokens.len();
-        if prompt_len == 0 || start_pos + prompt_len > self.max_seq_len {
-            return Err(Error::InvalidInput("Prompt exceeds max_seq_len".into()));
-        }
-        for &t in tokens {
-            if (t as usize) >= self.vocab_size {
-                return Err(Error::InvalidInput("Token ID out of range".into()));
-            }
-        }
+        crate::models::common::validate_prefill_tokens(
+            tokens,
+            start_pos,
+            self.max_seq_len,
+            self.vocab_size,
+        )?;
         self.run_prefill(Some(tokens), None, prompt_len, start_pos, logits)
     }
 

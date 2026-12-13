@@ -4,7 +4,7 @@ use crate::arch::{
 use crate::arena::Arena;
 use crate::error::{Error, Result};
 use crate::format::ArchId;
-use crate::kernels::{attention, gelu, gemm, layernorm, softmax};
+use crate::kernels::{gelu, gemm, layernorm, softmax};
 use crate::model_file::ModelFile;
 use crate::models::common::{embedding_lookup, vec_add_inplace};
 use crate::processing::image::{decode_image, extract_patches, resize_normalize_planar};
@@ -132,87 +132,40 @@ impl ClipModel {
         let pos_emb = self.file.require_tensor("vision_model.embeddings.position_embedding.weight")?.as_f32()?;
         vec_add_inplace(h_cur, &pos_emb[..seq_len * h]);
 
-        if let Some(pre_w) = self.file.tensor("vision_model.pre_layrnorm.weight").map(|w| w.as_f32()).transpose()? {
-            let pre_b = self.file.tensor("vision_model.pre_layrnorm.bias").map(|w| w.as_f32()).transpose()?;
+        if let Some(pre_w) = crate::models::common::opt_f32(&self.file, "vision_model.pre_layrnorm.weight")? {
+            let pre_b = crate::models::common::opt_f32(&self.file, "vision_model.pre_layrnorm.bias")?;
             h_norm.copy_from_slice(h_cur);
             layernorm(h_cur, h_norm, Some(pre_w), pre_b, seq_len, h, self.eps);
         }
 
-        for l in 0..self.num_layers {
-            let ln1_w = self.file.tensor(&format!("vision_model.encoder.layers.{l}.layer_norm1.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln1_b = self.file.tensor(&format!("vision_model.encoder.layers.{l}.layer_norm1.bias")).map(|w| w.as_f32()).transpose()?;
-            layernorm(h_norm, h_cur, ln1_w, ln1_b, seq_len, h, self.eps);
+        let _ = (scores, head_dim, attn_scale);
+        run_clip_encoder(
+            &self.file,
+            "vision_model",
+            self.num_layers,
+            self.num_heads,
+            seq_len,
+            h,
+            inter,
+            self.eps,
+            false,
+            pool,
+            h_cur,
+            h_norm,
+            q,
+            k,
+            v,
+            q_trans,
+            k_trans,
+            v_trans,
+            attn_out_trans,
+            attn_out,
+            attn_proj,
+            mlp_int,
+        )?;
 
-            let qw = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.self_attn.q_proj.weight"))?;
-            let qb = self.file.tensor(&format!("vision_model.encoder.layers.{l}.self_attn.q_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(q, h_norm, qw, qb, seq_len, h, h, pool);
-
-            let kw = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.self_attn.k_proj.weight"))?;
-            let kb = self.file.tensor(&format!("vision_model.encoder.layers.{l}.self_attn.k_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(k, h_norm, kw, kb, seq_len, h, h, pool);
-
-            let vw = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.self_attn.v_proj.weight"))?;
-            let vb = self.file.tensor(&format!("vision_model.encoder.layers.{l}.self_attn.v_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(v, h_norm, vw, vb, seq_len, h, h, pool);
-
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src = (s * self.num_heads + nh) * head_dim;
-                    let dst = (nh * seq_len + s) * head_dim;
-                    q_trans[dst..dst + head_dim].copy_from_slice(&q[src..src + head_dim]);
-                    k_trans[dst..dst + head_dim].copy_from_slice(&k[src..src + head_dim]);
-                    v_trans[dst..dst + head_dim].copy_from_slice(&v[src..src + head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
-                q_trans,
-                k_trans,
-                v_trans,
-                1,
-                self.num_heads,
-                seq_len,
-                seq_len,
-                head_dim,
-                attn_scale,
-                false,
-                None,
-                pool,
-            );
-
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src = (nh * seq_len + s) * head_dim;
-                    let dst = (s * self.num_heads + nh) * head_dim;
-                    attn_out[dst..dst + head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + head_dim]);
-                }
-            }
-
-            let ow = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.self_attn.out_proj.weight"))?;
-            let ob = self.file.tensor(&format!("vision_model.encoder.layers.{l}.self_attn.out_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(attn_proj, attn_out, ow, ob, seq_len, h, h, pool);
-            vec_add_inplace(h_cur, attn_proj);
-
-            let ln2_w = self.file.tensor(&format!("vision_model.encoder.layers.{l}.layer_norm2.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln2_b = self.file.tensor(&format!("vision_model.encoder.layers.{l}.layer_norm2.bias")).map(|w| w.as_f32()).transpose()?;
-            layernorm(h_norm, h_cur, ln2_w, ln2_b, seq_len, h, self.eps);
-
-            let fc1_w = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.mlp.fc1.weight"))?;
-            let fc1_b = self.file.tensor(&format!("vision_model.encoder.layers.{l}.mlp.fc1.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(mlp_int, h_norm, fc1_w, fc1_b, seq_len, inter, h, pool);
-            gelu(mlp_int);
-
-            let fc2_w = self.file.require_tensor(&format!("vision_model.encoder.layers.{l}.mlp.fc2.weight"))?;
-            let fc2_b = self.file.tensor(&format!("vision_model.encoder.layers.{l}.mlp.fc2.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(attn_proj, mlp_int, fc2_w, fc2_b, seq_len, h, inter, pool);
-            vec_add_inplace(h_cur, attn_proj);
-        }
-
-        if let Some(post_w) = self.file.tensor("vision_model.post_layernorm.weight").map(|w| w.as_f32()).transpose()? {
-            let post_b = self.file.tensor("vision_model.post_layernorm.bias").map(|w| w.as_f32()).transpose()?;
+        if let Some(post_w) = crate::models::common::opt_f32(&self.file, "vision_model.post_layernorm.weight")? {
+            let post_b = crate::models::common::opt_f32(&self.file, "vision_model.post_layernorm.bias")?;
             layernorm(cls_vec, &h_cur[..h], Some(post_w), post_b, 1, h, self.eps);
         } else {
             cls_vec.copy_from_slice(&h_cur[..h]);
@@ -220,7 +173,7 @@ impl ClipModel {
 
         let vproj = self.file.require_tensor("visual_projection.weight")?;
         gemm(out, cls_vec, vproj, None, 1, CLIP_EMBED_DIM, h, pool);
-        l2_normalize(&mut out[..CLIP_EMBED_DIM]);
+        crate::models::common::l2_normalize(&mut out[..CLIP_EMBED_DIM]);
         Ok(())
     }
 
@@ -265,87 +218,37 @@ impl ClipModel {
         let wte = self.file.require_tensor("text_model.embeddings.token_embedding.weight")?;
         let wpe = self.file.require_tensor("text_model.embeddings.position_embedding.weight")?;
         embedding_lookup(th_cur, &tokens, wte, h);
-        let pos_ids: Vec<u32> = (0..num_tokens as u32).collect();
-        embedding_lookup(pos_emb, &pos_ids, wpe, h);
-        vec_add_inplace(th_cur, pos_emb);
+        crate::models::common::add_sequential_embeddings(th_cur, wpe, num_tokens, h, pos_emb);
 
         let pool = Some(self.pool.as_ref());
+        let _ = (scores, head_dim, attn_scale);
+        run_clip_encoder(
+            &self.file,
+            "text_model",
+            self.num_dec_layers,
+            self.num_dec_heads,
+            num_tokens,
+            h,
+            inter,
+            self.eps,
+            true,
+            pool,
+            th_cur,
+            th_norm,
+            q,
+            k,
+            v,
+            q_trans,
+            k_trans,
+            v_trans,
+            attn_out_trans,
+            attn_out,
+            attn_proj,
+            mlp_int,
+        )?;
 
-        for l in 0..self.num_dec_layers {
-            let ln1_w = self.file.tensor(&format!("text_model.encoder.layers.{l}.layer_norm1.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln1_b = self.file.tensor(&format!("text_model.encoder.layers.{l}.layer_norm1.bias")).map(|w| w.as_f32()).transpose()?;
-            layernorm(th_norm, th_cur, ln1_w, ln1_b, num_tokens, h, self.eps);
-
-            let qw = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.self_attn.q_proj.weight"))?;
-            let qb = self.file.tensor(&format!("text_model.encoder.layers.{l}.self_attn.q_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(q, th_norm, qw, qb, num_tokens, h, h, pool);
-
-            let kw = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.self_attn.k_proj.weight"))?;
-            let kb = self.file.tensor(&format!("text_model.encoder.layers.{l}.self_attn.k_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(k, th_norm, kw, kb, num_tokens, h, h, pool);
-
-            let vw = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.self_attn.v_proj.weight"))?;
-            let vb = self.file.tensor(&format!("text_model.encoder.layers.{l}.self_attn.v_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(v, th_norm, vw, vb, num_tokens, h, h, pool);
-
-            for s in 0..num_tokens {
-                for nh in 0..self.num_dec_heads {
-                    let src = (s * self.num_dec_heads + nh) * head_dim;
-                    let dst = (nh * num_tokens + s) * head_dim;
-                    q_trans[dst..dst + head_dim].copy_from_slice(&q[src..src + head_dim]);
-                    k_trans[dst..dst + head_dim].copy_from_slice(&k[src..src + head_dim]);
-                    v_trans[dst..dst + head_dim].copy_from_slice(&v[src..src + head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
-                q_trans,
-                k_trans,
-                v_trans,
-                1,
-                self.num_dec_heads,
-                num_tokens,
-                num_tokens,
-                head_dim,
-                attn_scale,
-                true,
-                None,
-                pool,
-            );
-
-            for nh in 0..self.num_dec_heads {
-                for s in 0..num_tokens {
-                    let src = (nh * num_tokens + s) * head_dim;
-                    let dst = (s * self.num_dec_heads + nh) * head_dim;
-                    attn_out[dst..dst + head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + head_dim]);
-                }
-            }
-
-            let ow = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.self_attn.out_proj.weight"))?;
-            let ob = self.file.tensor(&format!("text_model.encoder.layers.{l}.self_attn.out_proj.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(attn_proj, attn_out, ow, ob, num_tokens, h, h, pool);
-            vec_add_inplace(th_cur, attn_proj);
-
-            let ln2_w = self.file.tensor(&format!("text_model.encoder.layers.{l}.layer_norm2.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln2_b = self.file.tensor(&format!("text_model.encoder.layers.{l}.layer_norm2.bias")).map(|w| w.as_f32()).transpose()?;
-            layernorm(th_norm, th_cur, ln2_w, ln2_b, num_tokens, h, self.eps);
-
-            let fc1_w = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.mlp.fc1.weight"))?;
-            let fc1_b = self.file.tensor(&format!("text_model.encoder.layers.{l}.mlp.fc1.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(mlp_int, th_norm, fc1_w, fc1_b, num_tokens, inter, h, pool);
-            gelu(mlp_int);
-
-            let fc2_w = self.file.require_tensor(&format!("text_model.encoder.layers.{l}.mlp.fc2.weight"))?;
-            let fc2_b = self.file.tensor(&format!("text_model.encoder.layers.{l}.mlp.fc2.bias")).map(|w| w.as_f32()).transpose()?;
-            gemm(attn_proj, mlp_int, fc2_w, fc2_b, num_tokens, h, inter, pool);
-            vec_add_inplace(th_cur, attn_proj);
-        }
-
-        if let Some(fln_w) = self.file.tensor("text_model.final_layer_norm.weight").map(|w| w.as_f32()).transpose()? {
-            let fln_b = self.file.tensor("text_model.final_layer_norm.bias").map(|w| w.as_f32()).transpose()?;
+        if let Some(fln_w) = crate::models::common::opt_f32(&self.file, "text_model.final_layer_norm.weight")? {
+            let fln_b = crate::models::common::opt_f32(&self.file, "text_model.final_layer_norm.bias")?;
             th_norm.copy_from_slice(th_cur);
             layernorm(th_cur, th_norm, Some(fln_w), fln_b, num_tokens, h, self.eps);
         }
@@ -358,20 +261,93 @@ impl ClipModel {
 
         let tproj = self.file.require_tensor("text_projection.weight")?;
         gemm(out, eos_vec, tproj, None, 1, CLIP_EMBED_DIM, h, pool);
-        l2_normalize(&mut out[..CLIP_EMBED_DIM]);
+        crate::models::common::l2_normalize(&mut out[..CLIP_EMBED_DIM]);
         Ok(())
     }
 }
 
-fn l2_normalize(v: &mut [f32]) {
-    let norm: f64 = v.iter().map(|&x| (x as f64) * (x as f64)).sum();
-    let norm = norm.sqrt();
-    if norm > 1e-12 {
-        let inv = (1.0 / norm) as f32;
-        for x in v.iter_mut() {
-            *x *= inv;
-        }
+#[allow(clippy::too_many_arguments)]
+fn run_clip_encoder(
+    file: &ModelFile,
+    prefix: &str,
+    num_layers: usize,
+    num_heads: usize,
+    seq_len: usize,
+    h: usize,
+    inter: usize,
+    eps: f32,
+    causal: bool,
+    pool: Option<&ThreadPool>,
+    h_cur: &mut [f32],
+    h_norm: &mut [f32],
+    q: &mut [f32],
+    k: &mut [f32],
+    v: &mut [f32],
+    q_trans: &mut [f32],
+    k_trans: &mut [f32],
+    v_trans: &mut [f32],
+    attn_out_trans: &mut [f32],
+    attn_out: &mut [f32],
+    attn_proj: &mut [f32],
+    mlp_int: &mut [f32],
+) -> Result<()> {
+    let head_dim = h / num_heads;
+    let attn_scale = 1.0 / (head_dim as f32).sqrt();
+    for l in 0..num_layers {
+        let ln1_w = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.layer_norm1.weight"))?;
+        let ln1_b = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.layer_norm1.bias"))?;
+        layernorm(h_norm, h_cur, ln1_w, ln1_b, seq_len, h, eps);
+
+        let qw = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.self_attn.q_proj.weight"))?;
+        let qb = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.self_attn.q_proj.bias"))?;
+        gemm(q, h_norm, qw, qb, seq_len, h, h, pool);
+
+        let kw = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.self_attn.k_proj.weight"))?;
+        let kb = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.self_attn.k_proj.bias"))?;
+        gemm(k, h_norm, kw, kb, seq_len, h, h, pool);
+
+        let vw = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.self_attn.v_proj.weight"))?;
+        let vb = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.self_attn.v_proj.bias"))?;
+        gemm(v, h_norm, vw, vb, seq_len, h, h, pool);
+
+        crate::models::common::mha_attention(
+            attn_out,
+            q,
+            k,
+            v,
+            q_trans,
+            k_trans,
+            v_trans,
+            attn_out_trans,
+            seq_len,
+            num_heads,
+            head_dim,
+            attn_scale,
+            causal,
+            None,
+            pool,
+        );
+
+        let ow = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.self_attn.out_proj.weight"))?;
+        let ob = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.self_attn.out_proj.bias"))?;
+        gemm(attn_proj, attn_out, ow, ob, seq_len, h, h, pool);
+        vec_add_inplace(h_cur, attn_proj);
+
+        let ln2_w = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.layer_norm2.weight"))?;
+        let ln2_b = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.layer_norm2.bias"))?;
+        layernorm(h_norm, h_cur, ln2_w, ln2_b, seq_len, h, eps);
+
+        let fc1_w = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.mlp.fc1.weight"))?;
+        let fc1_b = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.mlp.fc1.bias"))?;
+        gemm(mlp_int, h_norm, fc1_w, fc1_b, seq_len, inter, h, pool);
+        gelu(mlp_int);
+
+        let fc2_w = file.require_tensor(&format!("{prefix}.encoder.layers.{l}.mlp.fc2.weight"))?;
+        let fc2_b = crate::models::common::opt_f32(file, &format!("{prefix}.encoder.layers.{l}.mlp.fc2.bias"))?;
+        gemm(attn_proj, mlp_int, fc2_w, fc2_b, seq_len, h, inter, pool);
+        vec_add_inplace(h_cur, attn_proj);
     }
+    Ok(())
 }
 
 impl Architecture for ClipModel {

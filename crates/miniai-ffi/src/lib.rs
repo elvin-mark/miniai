@@ -46,27 +46,8 @@ pub extern "C" fn miniai_last_error() -> *const c_char {
     LAST_ERROR.with(|cell| cell.borrow().as_ptr())
 }
 
-/// Loads a `.miniai` model from disk.
-///
-/// # Safety
-/// `filepath` must be a valid, non-null, NUL-terminated UTF-8 C string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn miniai_model_load(
-    filepath: *const c_char,
-    num_threads: c_int,
-) -> *mut MiniaiModel {
-    if filepath.is_null() {
-        set_last_error("filepath is null");
-        return std::ptr::null_mut();
-    }
-    // SAFETY: Caller guarantees `filepath` is a valid NUL-terminated C string.
-    let c_str = unsafe { CStr::from_ptr(filepath) };
-    let Ok(path_str) = c_str.to_str() else {
-        set_last_error("filepath is not valid UTF-8");
-        return std::ptr::null_mut();
-    };
-    let threads = num_threads.max(0) as usize;
-    match Model::load(Path::new(path_str), threads) {
+fn wrap_model_result(res: miniai::error::Result<Model>) -> *mut MiniaiModel {
+    match res {
         Ok(inner) => {
             let arch_name_c =
                 CString::new(inner.arch_info().name).unwrap_or_else(|_| CString::new("").unwrap());
@@ -77,6 +58,80 @@ pub unsafe extern "C" fn miniai_model_load(
             std::ptr::null_mut()
         }
     }
+}
+
+/// # Safety
+/// Caller guarantees `ptr` is a valid non-null NUL-terminated C string.
+unsafe fn cstr_to_str<'a>(ptr: *const c_char, field: &str) -> Option<&'a str> {
+    // SAFETY: Forwarded from caller's contract.
+    match unsafe { CStr::from_ptr(ptr) }.to_str() {
+        Ok(s) => Some(s),
+        Err(_) => {
+            set_last_error(&format!("{field} is not valid UTF-8"));
+            None
+        }
+    }
+}
+
+/// # Safety
+/// Caller guarantees `out_embedding` has space for `out_dim` floats.
+unsafe fn write_embedding_result(
+    res: miniai::error::Result<Vec<f32>>,
+    out_dim: c_int,
+    out_embedding: *mut f32,
+) -> bool {
+    match res {
+        Ok(vec) => {
+            let n = (out_dim as usize).min(vec.len());
+            // SAFETY: Caller guarantees `out_embedding` has space for `out_dim` floats.
+            let dst = unsafe { std::slice::from_raw_parts_mut(out_embedding, out_dim as usize) };
+            dst.fill(0.0);
+            dst[..n].copy_from_slice(&vec[..n]);
+            true
+        }
+        Err(e) => {
+            set_last_error(&e.to_string());
+            false
+        }
+    }
+}
+
+impl From<&MiniaiGenParams> for GenParams {
+    fn from(p: &MiniaiGenParams) -> Self {
+        GenParams {
+            temperature: p.temperature,
+            top_p: p.top_p,
+            top_k: p.top_k.max(0) as usize,
+            min_p: p.min_p,
+            repeat_penalty: p.repeat_penalty,
+            frequency_penalty: p.frequency_penalty,
+            presence_penalty: p.presence_penalty,
+            repeat_last_n: p.repeat_last_n.max(0) as usize,
+            ..GenParams::default()
+        }
+    }
+}
+
+/// Loads a `.miniai` model from disk.
+///
+/// # Safety
+/// `filepath` must be a valid, non-null, NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn miniai_model_load(
+    filepath: *const c_char,
+    num_threads: c_int,
+) -> *mut MiniaiModel {
+
+    if filepath.is_null() {
+        set_last_error("filepath is null");
+        return std::ptr::null_mut();
+    }
+    // SAFETY: Caller guarantees `filepath` is a valid NUL-terminated C string.
+    let Some(path_str) = (unsafe { cstr_to_str(filepath, "filepath") }) else {
+        return std::ptr::null_mut();
+    };
+    let threads = num_threads.max(0) as usize;
+    wrap_model_result(Model::load(Path::new(path_str), threads))
 }
 
 /// Loads a `.miniai` model from an in-memory buffer (copied into owned storage).
@@ -96,17 +151,7 @@ pub unsafe extern "C" fn miniai_model_load_from_memory(
     // SAFETY: Caller guarantees `buffer` points to at least `size` readable bytes.
     let slice = unsafe { std::slice::from_raw_parts(buffer.cast::<u8>(), size) };
     let threads = num_threads.max(0) as usize;
-    match Model::from_bytes(slice.to_vec(), threads) {
-        Ok(inner) => {
-            let arch_name_c =
-                CString::new(inner.arch_info().name).unwrap_or_else(|_| CString::new("").unwrap());
-            Box::into_raw(Box::new(MiniaiModel { inner, arch_name_c }))
-        }
-        Err(e) => {
-            set_last_error(&e.to_string());
-            std::ptr::null_mut()
-        }
-    }
+    wrap_model_result(Model::from_bytes(slice.to_vec(), threads))
 }
 
 /// Frees a model previously returned by `miniai_model_load` or `miniai_model_load_from_memory`.
@@ -226,24 +271,11 @@ pub unsafe extern "C" fn miniai_model_embed_text(
     // SAFETY: Caller guarantees `model`, `text`, and `out_embedding` are valid.
     let m = unsafe { &mut *model };
     // SAFETY: Caller guarantees `text` is a valid NUL-terminated C string.
-    let Ok(text_str) = (unsafe { CStr::from_ptr(text) }).to_str() else {
-        set_last_error("text is not valid UTF-8");
+    let Some(text_str) = (unsafe { cstr_to_str(text, "text") }) else {
         return false;
     };
-    match m.inner.embed_text(text_str) {
-        Ok(vec) => {
-            let n = (out_dim as usize).min(vec.len());
-            // SAFETY: Caller guarantees `out_embedding` has space for `out_dim` floats.
-            let dst = unsafe { std::slice::from_raw_parts_mut(out_embedding, out_dim as usize) };
-            dst.fill(0.0);
-            dst[..n].copy_from_slice(&vec[..n]);
-            true
-        }
-        Err(e) => {
-            set_last_error(&e.to_string());
-            false
-        }
-    }
+    // SAFETY: Caller guarantees `out_embedding` has space for `out_dim` floats.
+    unsafe { write_embedding_result(m.inner.embed_text(text_str), out_dim, out_embedding) }
 }
 
 /// Computes an image embedding from encoded image bytes in memory.
@@ -271,20 +303,8 @@ pub unsafe extern "C" fn miniai_model_embed_image_memory(
     let m = unsafe { &mut *model };
     // SAFETY: Caller guarantees `image_data` is valid for `image_len` bytes.
     let img = unsafe { std::slice::from_raw_parts(image_data, image_len) };
-    match m.inner.embed_image(img) {
-        Ok(vec) => {
-            let n = (out_dim as usize).min(vec.len());
-            // SAFETY: Caller guarantees `out_embedding` has space for `out_dim` floats.
-            let dst = unsafe { std::slice::from_raw_parts_mut(out_embedding, out_dim as usize) };
-            dst.fill(0.0);
-            dst[..n].copy_from_slice(&vec[..n]);
-            true
-        }
-        Err(e) => {
-            set_last_error(&e.to_string());
-            false
-        }
-    }
+    // SAFETY: Caller guarantees `out_embedding` has space for `out_dim` floats.
+    unsafe { write_embedding_result(m.inner.embed_image(img), out_dim, out_embedding) }
 }
 
 /// Generates text from `prompt`, streaming each token piece to `callback`.
@@ -344,26 +364,14 @@ pub unsafe extern "C" fn miniai_model_generate_ex(
     // SAFETY: Caller guarantees `model` is exclusively accessible.
     let m = unsafe { &mut *model };
     // SAFETY: Caller guarantees `prompt` is a valid NUL-terminated C string.
-    let Ok(prompt_str) = (unsafe { CStr::from_ptr(prompt) }).to_str() else {
-        set_last_error("prompt is not valid UTF-8");
+    let Some(prompt_str) = (unsafe { cstr_to_str(prompt, "prompt") }) else {
         return false;
     };
     let gen_params = if params.is_null() {
         GenParams::default()
     } else {
         // SAFETY: Caller guarantees `params` is valid for reads.
-        let p = unsafe { &*params };
-        GenParams {
-            temperature: p.temperature,
-            top_p: p.top_p,
-            top_k: p.top_k.max(0) as usize,
-            min_p: p.min_p,
-            repeat_penalty: p.repeat_penalty,
-            frequency_penalty: p.frequency_penalty,
-            presence_penalty: p.presence_penalty,
-            repeat_last_n: p.repeat_last_n.max(0) as usize,
-            ..GenParams::default()
-        }
+        GenParams::from(unsafe { &*params })
     };
 
     let res = m.inner.generate(

@@ -191,9 +191,7 @@ impl Lfm3OmniModel {
                     }
                 }
                 gemm(&mut norm_x, &attn_o, ow, None, num_patches, v_hidden, q_dim, pool);
-                for (a, &b) in h.iter_mut().zip(norm_x.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut h, &norm_x);
             } else if let (Some(in_w), Some(spatial_w), Some(out_w)) = (
                 resolve_weight(file, &format!("vision.layers.{l}.conv.in_proj.weight")),
                 resolve_f32(file, &format!("vision.layers.{l}.conv.spatial_conv.weight"))?,
@@ -217,9 +215,7 @@ impl Lfm3OmniModel {
                     }
                 }
                 gemm(&mut conv_o, &norm_x, out_w, None, num_patches, v_hidden, v_hidden, pool);
-                for (a, &b) in h.iter_mut().zip(conv_o.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut h, &conv_o);
             }
 
             let ffn_norm = resolve_f32(file, &format!("vision.layers.{l}.ffn_norm.weight"))?;
@@ -234,16 +230,19 @@ impl Lfm3OmniModel {
                 resolve_weight(file, &format!("vision.layers.{l}.mlp.w3.weight")),
                 resolve_weight(file, &format!("vision.layers.{l}.mlp.w2.weight")),
             ) {
-                gemm(&mut w1_out, &norm_x, w1, None, num_patches, inter_dim, v_hidden, pool);
-                gemm(&mut w3_out, &norm_x, w3, None, num_patches, inter_dim, v_hidden, pool);
-                silu(&mut w1_out);
-                for (a, &b) in w1_out.iter_mut().zip(w3_out.iter()) {
-                    *a *= b;
-                }
+                crate::kernels::gemm_swiglu(
+                    &mut w1_out,
+                    &norm_x,
+                    w1,
+                    w3,
+                    &mut w3_out,
+                    num_patches,
+                    inter_dim,
+                    v_hidden,
+                    pool,
+                );
                 gemm(&mut mlp_o, &w1_out, w2, None, num_patches, v_hidden, inter_dim, pool);
-                for (a, &b) in h.iter_mut().zip(mlp_o.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut h, &mlp_o);
             }
         }
 
@@ -471,9 +470,7 @@ impl Lfm3OmniModel {
                     }
                 }
                 gemm(&mut norm_x, &attn_o, ow, None, w3, audio_hidden, q_dim, pool);
-                for (a, &b) in audio_tokens.iter_mut().zip(norm_x.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut audio_tokens, &norm_x);
             } else if let (Some(in_w), Some(conv_w), Some(out_w)) = (
                 resolve_weight(file, &format!("audio.lfm.layers.{l}.conv.in_proj.weight")),
                 resolve_f32(file, &format!("audio.lfm.layers.{l}.conv.conv.weight"))?,
@@ -504,9 +501,7 @@ impl Lfm3OmniModel {
                     }
                 }
                 gemm(&mut conv_o, &norm_x, out_w, None, w3, audio_hidden, audio_hidden, pool);
-                for (a, &b) in audio_tokens.iter_mut().zip(conv_o.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut audio_tokens, &conv_o);
             }
 
             if let Some(ffn_norm) = resolve_f32(file, &format!("audio.lfm.layers.{l}.ffn_norm.weight"))? {
@@ -519,16 +514,19 @@ impl Lfm3OmniModel {
                 resolve_weight(file, &format!("audio.lfm.layers.{l}.mlp.w3.weight")),
                 resolve_weight(file, &format!("audio.lfm.layers.{l}.mlp.w2.weight")),
             ) {
-                gemm(&mut w1_out, &norm_x, w1, None, w3, inter_dim, audio_hidden, pool);
-                gemm(&mut w3_out, &norm_x, w3_w, None, w3, inter_dim, audio_hidden, pool);
-                silu(&mut w1_out);
-                for (a, &b) in w1_out.iter_mut().zip(w3_out.iter()) {
-                    *a *= b;
-                }
+                crate::kernels::gemm_swiglu(
+                    &mut w1_out,
+                    &norm_x,
+                    w1,
+                    w3_w,
+                    &mut w3_out,
+                    w3,
+                    inter_dim,
+                    audio_hidden,
+                    pool,
+                );
                 gemm(&mut mlp_o, &w1_out, w2, None, w3, audio_hidden, inter_dim, pool);
-                for (a, &b) in audio_tokens.iter_mut().zip(mlp_o.iter()) {
-                    *a += b;
-                }
+                crate::models::common::vec_add_inplace(&mut audio_tokens, &mlp_o);
             }
         }
 

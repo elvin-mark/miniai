@@ -23,26 +23,7 @@ pub fn decode_image(bytes: &[u8]) -> Result<RgbImage> {
                 .ok_or_else(|| Error::Format("Missing JPEG info".into()))?;
             let w = info.width as usize;
             let h = info.height as usize;
-            let rgb = match pixels.len() / (w * h) {
-                3 => pixels,
-                1 => {
-                    let mut out = Vec::with_capacity(w * h * 3);
-                    for &g in &pixels {
-                        out.extend_from_slice(&[g, g, g]);
-                    }
-                    out
-                }
-                4 => {
-                    let mut out = Vec::with_capacity(w * h * 3);
-                    for chunk in pixels.as_chunks::<4>().0 {
-                        out.extend_from_slice(&chunk[..3]);
-                    }
-                    out
-                }
-                c => {
-                    return Err(Error::Format(format!("Unsupported JPEG channel count: {c}")));
-                }
-            };
+            let rgb = channels_to_rgb(pixels, w, h, "JPEG")?;
             return Ok(RgbImage {
                 width: w,
                 height: h,
@@ -61,32 +42,7 @@ pub fn decode_image(bytes: &[u8]) -> Result<RgbImage> {
             let raw = result
                 .u8()
                 .ok_or_else(|| Error::Format("Unsupported 16-bit PNG".into()))?;
-            let chans = raw.len() / (w * h);
-            let rgb = match chans {
-                3 => raw,
-                4 => {
-                    let mut out = Vec::with_capacity(w * h * 3);
-                    for chunk in raw.as_chunks::<4>().0 {
-                        out.extend_from_slice(&chunk[..3]);
-                    }
-                    out
-                }
-                1 => {
-                    let mut out = Vec::with_capacity(w * h * 3);
-                    for &g in &raw {
-                        out.extend_from_slice(&[g, g, g]);
-                    }
-                    out
-                }
-                2 => {
-                    let mut out = Vec::with_capacity(w * h * 3);
-                    for chunk in raw.as_chunks::<2>().0 {
-                        out.extend_from_slice(&[chunk[0], chunk[0], chunk[0]]);
-                    }
-                    out
-                }
-                _ => return Err(Error::Format(format!("Unsupported PNG channels: {chans}"))),
-            };
+            let rgb = channels_to_rgb(raw, w, h, "PNG")?;
             return Ok(RgbImage {
                 width: w,
                 height: h,
@@ -96,6 +52,36 @@ pub fn decode_image(bytes: &[u8]) -> Result<RgbImage> {
     }
 
     Err(Error::Unsupported("Unsupported or unrecognized image format".into()))
+}
+
+#[cfg(feature = "image")]
+fn channels_to_rgb(pixels: Vec<u8>, w: usize, h: usize, fmt: &str) -> Result<Vec<u8>> {
+    let chans = pixels.len() / (w * h);
+    match chans {
+        3 => Ok(pixels),
+        1 => {
+            let mut out = Vec::with_capacity(w * h * 3);
+            for &g in &pixels {
+                out.extend_from_slice(&[g, g, g]);
+            }
+            Ok(out)
+        }
+        2 => {
+            let mut out = Vec::with_capacity(w * h * 3);
+            for chunk in pixels.as_chunks::<2>().0 {
+                out.extend_from_slice(&[chunk[0], chunk[0], chunk[0]]);
+            }
+            Ok(out)
+        }
+        4 => {
+            let mut out = Vec::with_capacity(w * h * 3);
+            for chunk in pixels.as_chunks::<4>().0 {
+                out.extend_from_slice(&chunk[..3]);
+            }
+            Ok(out)
+        }
+        c => Err(Error::Format(format!("Unsupported {fmt} channel count: {c}"))),
+    }
 }
 
 fn decode_bmp(bytes: &[u8]) -> Result<RgbImage> {

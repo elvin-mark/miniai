@@ -45,21 +45,48 @@ fn print_usage(prog: &str) {
     println!("\nRun `{prog} <command> --help` or `{prog} help` for usage details.");
 }
 
-fn cmd_info_or_inspect(prog: &str, args: &[String], detailed: bool) -> ExitCode {
-    if args.is_empty() {
-        eprintln!(
-            "Usage: {prog} {} <model.miniai>",
-            if detailed { "inspect" } else { "info" }
-        );
-        return ExitCode::FAILURE;
-    }
-    let path = &args[0];
-    let model = match Model::load(path, 1) {
-        Ok(m) => m,
+fn load_model_or_exit(path: &str, threads: usize) -> Option<Model> {
+    match Model::load(path, threads) {
+        Ok(m) => Some(m),
         Err(e) => {
             eprintln!("Error loading '{path}': {e}");
-            return ExitCode::FAILURE;
+            None
         }
+    }
+}
+
+fn read_bytes_or_exit(path: &str) -> Option<Vec<u8>> {
+    match std::fs::read(path) {
+        Ok(b) => Some(b),
+        Err(e) => {
+            eprintln!("Error reading '{path}': {e}");
+            None
+        }
+    }
+}
+
+fn usage_fail(prog: &str, cmd_name: &str) -> ExitCode {
+    if let Some(c) = COMMANDS.iter().find(|c| c.name == cmd_name) {
+        eprintln!("Usage: {prog} {} {}", c.name, c.usage);
+    } else {
+        eprintln!("Usage: {prog} {cmd_name}");
+    }
+    ExitCode::FAILURE
+}
+
+fn print_classifications(res: &[miniai::arch::Classification]) {
+    for (i, c) in res.iter().enumerate() {
+        println!("  {}. {} ({:.2}%)", i + 1, c.label, c.score * 100.0);
+    }
+}
+
+fn cmd_info_or_inspect(prog: &str, args: &[String], detailed: bool) -> ExitCode {
+    if args.is_empty() {
+        return usage_fail(prog, if detailed { "inspect" } else { "info" });
+    }
+    let path = &args[0];
+    let Some(model) = load_model_or_exit(path, 1) else {
+        return ExitCode::FAILURE;
     };
 
     let hdr = model.header();
@@ -232,57 +259,14 @@ fn cmd_generate(prog: &str, args: &[String]) -> ExitCode {
 }
 
 fn format_chat_prompt(model: &Model, system: &str, history: &[(String, String)]) -> String {
-    let mut prompt = String::new();
-    let tok = model.tokenizer();
-    let has_im_start = tok
-        .as_ref()
-        .is_some_and(|t| t.token_to_id("<|im_start|>").is_some());
-    let has_llama3 = tok
-        .as_ref()
-        .is_some_and(|t| t.token_to_id("<|start_header_id|>").is_some());
-
-    if has_im_start {
-        if !system.is_empty() {
-            prompt.push_str("<|im_start|>system\n");
-            prompt.push_str(system);
-            prompt.push_str("<|im_end|>\n");
-        }
-        for (role, content) in history {
-            prompt.push_str("<|im_start|>");
-            prompt.push_str(role);
-            prompt.push('\n');
-            prompt.push_str(content);
-            prompt.push_str("<|im_end|>\n");
-        }
-        prompt.push_str("<|im_start|>assistant\n");
-    } else if has_llama3 {
-        if !system.is_empty() {
-            prompt.push_str("<|start_header_id|>system<|end_header_id|>\n\n");
-            prompt.push_str(system);
-            prompt.push_str("<|eot_id|>");
-        }
-        for (role, content) in history {
-            prompt.push_str("<|start_header_id|>");
-            prompt.push_str(role);
-            prompt.push_str("<|end_header_id|>\n\n");
-            prompt.push_str(content);
-            prompt.push_str("<|eot_id|>");
-        }
-        prompt.push_str("<|start_header_id|>assistant<|end_header_id|>\n\n");
-    } else {
-        if !system.is_empty() {
-            prompt.push_str("System: ");
-            prompt.push_str(system);
-            prompt.push('\n');
-        }
-        for (role, content) in history {
-            prompt.push_str(if role == "user" { "User: " } else { "Assistant: " });
-            prompt.push_str(content);
-            prompt.push('\n');
-        }
-        prompt.push_str("Assistant: ");
+    let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(history.len() + usize::from(!system.is_empty()));
+    if !system.is_empty() {
+        pairs.push(("system", system));
     }
-    prompt
+    for (role, content) in history {
+        pairs.push((role.as_str(), content.as_str()));
+    }
+    miniai::generation::format_chat_messages(model.arch(), model.tokenizer().as_deref(), &pairs)
 }
 
 fn cmd_chat(prog: &str, args: &[String]) -> ExitCode {
@@ -411,19 +395,12 @@ fn cmd_translate(prog: &str, args: &[String]) -> ExitCode {
         }
     }
 
-    let mut model = match Model::load(path, 0) {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("Error loading '{path}': {e}");
-            return ExitCode::FAILURE;
-        }
+    let Some(mut model) = load_model_or_exit(path, 0) else {
+        return ExitCode::FAILURE;
     };
 
-    let instruction = if from_lang.is_empty() {
-        format!("Translate the following segment into {to_lang}, without additional explanation.\n\n{text}")
-    } else {
-        format!("Translate the following {from_lang} segment into {to_lang}, without additional explanation.\n\n{text}")
-    };
+    let src_opt = (!from_lang.is_empty()).then_some(from_lang.as_str());
+    let instruction = miniai::generation::format_translation_instruction(text, &to_lang, src_opt);
     let prompt = format_chat_prompt(&model, "", &[("user".into(), instruction)]);
     let params = GenParams {
         temperature: 0.0,
@@ -619,29 +596,18 @@ fn cmd_qa(prog: &str, args: &[String]) -> ExitCode {
 
 fn cmd_classify(prog: &str, args: &[String]) -> ExitCode {
     if args.len() < 2 {
-        eprintln!("Usage: {prog} classify <model.miniai> <image.jpg/png> [top_k]");
-        return ExitCode::FAILURE;
+        return usage_fail(prog, "classify");
     }
     let top_k: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);
-    let img_bytes = match std::fs::read(&args[1]) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("Error reading '{}': {e}", args[1]);
-            return ExitCode::FAILURE;
-        }
+    let Some(img_bytes) = read_bytes_or_exit(&args[1]) else {
+        return ExitCode::FAILURE;
     };
-    let mut model = match Model::load(&args[0], 0) {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("Error loading '{}': {e}", args[0]);
-            return ExitCode::FAILURE;
-        }
+    let Some(mut model) = load_model_or_exit(&args[0], 0) else {
+        return ExitCode::FAILURE;
     };
     match model.classify(&img_bytes, top_k) {
         Ok(res) => {
-            for (i, c) in res.iter().enumerate() {
-                println!("  {}. {} ({:.2}%)", i + 1, c.label, c.score * 100.0);
-            }
+            print_classifications(&res);
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -653,23 +619,14 @@ fn cmd_classify(prog: &str, args: &[String]) -> ExitCode {
 
 fn cmd_detect(prog: &str, args: &[String]) -> ExitCode {
     if args.len() < 2 {
-        eprintln!("Usage: {prog} detect <model.miniai> <image.jpg/png> [threshold]");
-        return ExitCode::FAILURE;
+        return usage_fail(prog, "detect");
     }
     let threshold: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(0.5);
-    let img_bytes = match std::fs::read(&args[1]) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("Error reading '{}': {e}", args[1]);
-            return ExitCode::FAILURE;
-        }
+    let Some(img_bytes) = read_bytes_or_exit(&args[1]) else {
+        return ExitCode::FAILURE;
     };
-    let mut model = match Model::load(&args[0], 0) {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("Error loading '{}': {e}", args[0]);
-            return ExitCode::FAILURE;
-        }
+    let Some(mut model) = load_model_or_exit(&args[0], 0) else {
+        return ExitCode::FAILURE;
     };
     match model.detect(&img_bytes, threshold) {
         Ok(dets) => {
@@ -696,29 +653,18 @@ fn cmd_detect(prog: &str, args: &[String]) -> ExitCode {
 
 fn cmd_zero_shot(prog: &str, args: &[String]) -> ExitCode {
     if args.len() < 3 {
-        eprintln!("Usage: {prog} zero-shot <model.miniai> <image.jpg/png> \"label 1\" \"label 2\" ...");
-        return ExitCode::FAILURE;
+        return usage_fail(prog, "zero-shot");
     }
-    let img_bytes = match std::fs::read(&args[1]) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("Error reading '{}': {e}", args[1]);
-            return ExitCode::FAILURE;
-        }
+    let Some(img_bytes) = read_bytes_or_exit(&args[1]) else {
+        return ExitCode::FAILURE;
     };
     let labels: Vec<&str> = args[2..].iter().map(String::as_str).collect();
-    let mut model = match Model::load(&args[0], 0) {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("Error loading '{}': {e}", args[0]);
-            return ExitCode::FAILURE;
-        }
+    let Some(mut model) = load_model_or_exit(&args[0], 0) else {
+        return ExitCode::FAILURE;
     };
     match model.zero_shot(&img_bytes, &labels) {
         Ok(res) => {
-            for (i, c) in res.iter().enumerate() {
-                println!("  {}. {} ({:.2}%)", i + 1, c.label, c.score * 100.0);
-            }
+            print_classifications(&res);
             ExitCode::SUCCESS
         }
         Err(e) => {

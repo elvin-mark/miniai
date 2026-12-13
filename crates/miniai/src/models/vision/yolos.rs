@@ -2,7 +2,7 @@ use crate::arch::{ArchInfo, Architecture, Detection, ObjectDetector, arch_info};
 use crate::arena::Arena;
 use crate::error::Result;
 use crate::format::ArchId;
-use crate::kernels::{attention, gelu, gemm, layernorm, softmax};
+use crate::kernels::{gelu, gemm, layernorm, softmax};
 use crate::model_file::ModelFile;
 use crate::models::common::{vec_add, vec_add_inplace};
 use crate::processing::image::{decode_image, extract_patches, resize_normalize_planar};
@@ -148,15 +148,7 @@ impl YolosModel {
             1e-12
         };
 
-        let labels: Vec<String> = file
-            .vocab_bytes()
-            .map(|b| {
-                String::from_utf8_lossy(b)
-                    .lines()
-                    .map(|l| l.trim_end_matches('\r').to_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let labels = crate::models::common::load_labels(&file);
 
         let arena = Arena::new(128 * 1024 * 1024)?;
 
@@ -252,7 +244,7 @@ impl ObjectDetector for YolosModel {
 
         let pool = Some(self.pool.as_ref());
         let proj_w = self.file.require_tensor("vit.embeddings.patch_embeddings.projection.weight")?;
-        let proj_b = self.file.tensor("vit.embeddings.patch_embeddings.projection.bias").map(|w| w.as_f32()).transpose()?;
+        let proj_b = crate::models::common::opt_f32(&self.file, "vit.embeddings.patch_embeddings.projection.bias")?;
         gemm(patch_embeds, patch_matrix, proj_w, proj_b, num_patches, h, patch_dim, pool);
 
         let cls_tok = self.file.require_tensor("vit.embeddings.cls_token")?.as_f32()?;
@@ -294,43 +286,35 @@ impl ObjectDetector for YolosModel {
             &pos_all[det_pos_start..det_pos_start + num_det * h],
         );
 
+        let _ = scores;
         for l in 0..self.num_layers {
-            let ln_b_w = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_before.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln_b_b = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_before.bias")).map(|w| w.as_f32()).transpose()?;
+            let ln_b_w = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_before.weight"))?;
+            let ln_b_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_before.bias"))?;
             layernorm(h_norm, h_cur, ln_b_w, ln_b_b, seq_len, h, self.eps);
 
             let qw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.query.weight"))?;
-            let qb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.query.bias")).map(|w| w.as_f32()).transpose()?;
+            let qb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.query.bias"))?;
             gemm(q, h_norm, qw, qb, seq_len, h, h, pool);
 
             let kw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.key.weight"))?;
-            let kb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.key.bias")).map(|w| w.as_f32()).transpose()?;
+            let kb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.key.bias"))?;
             gemm(k, h_norm, kw, kb, seq_len, h, h, pool);
 
             let vw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.attention.value.weight"))?;
-            let vb = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.attention.value.bias")).map(|w| w.as_f32()).transpose()?;
+            let vb = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.attention.value.bias"))?;
             gemm(v, h_norm, vw, vb, seq_len, h, h, pool);
 
-            for s in 0..seq_len {
-                for nh in 0..self.num_heads {
-                    let src = (s * self.num_heads + nh) * self.head_dim;
-                    let dst = (nh * seq_len + s) * self.head_dim;
-                    q_trans[dst..dst + self.head_dim].copy_from_slice(&q[src..src + self.head_dim]);
-                    k_trans[dst..dst + self.head_dim].copy_from_slice(&k[src..src + self.head_dim]);
-                    v_trans[dst..dst + self.head_dim].copy_from_slice(&v[src..src + self.head_dim]);
-                }
-            }
-
-            attention(
-                attn_out_trans,
-                Some(scores),
+            crate::models::common::mha_attention(
+                attn_out,
+                q,
+                k,
+                v,
                 q_trans,
                 k_trans,
                 v_trans,
-                1,
+                attn_out_trans,
+                seq_len,
                 self.num_heads,
-                seq_len,
-                seq_len,
                 self.head_dim,
                 attn_scale,
                 false,
@@ -338,84 +322,56 @@ impl ObjectDetector for YolosModel {
                 pool,
             );
 
-            for nh in 0..self.num_heads {
-                for s in 0..seq_len {
-                    let src = (nh * seq_len + s) * self.head_dim;
-                    let dst = (s * self.num_heads + nh) * self.head_dim;
-                    attn_out[dst..dst + self.head_dim]
-                        .copy_from_slice(&attn_out_trans[src..src + self.head_dim]);
-                }
-            }
-
             let ow = self.file.require_tensor(&format!("vit.encoder.layer.{l}.attention.output.dense.weight"))?;
-            let ob = self.file.tensor(&format!("vit.encoder.layer.{l}.attention.output.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let ob = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.attention.output.dense.bias"))?;
             gemm(attn_proj, attn_out, ow, ob, seq_len, h, h, pool);
             vec_add_inplace(h_cur, attn_proj);
 
-            let ln_a_w = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_after.weight")).map(|w| w.as_f32()).transpose()?;
-            let ln_a_b = self.file.tensor(&format!("vit.encoder.layer.{l}.layernorm_after.bias")).map(|w| w.as_f32()).transpose()?;
+            let ln_a_w = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_after.weight"))?;
+            let ln_a_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.layernorm_after.bias"))?;
             layernorm(h_norm, h_cur, ln_a_w, ln_a_b, seq_len, h, self.eps);
 
             let iw = self.file.require_tensor(&format!("vit.encoder.layer.{l}.intermediate.dense.weight"))?;
-            let ib = self.file.tensor(&format!("vit.encoder.layer.{l}.intermediate.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let ib = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.intermediate.dense.bias"))?;
             gemm(mlp_int, h_norm, iw, ib, seq_len, inter, h, pool);
             gelu(mlp_int);
 
             let out_w = self.file.require_tensor(&format!("vit.encoder.layer.{l}.output.dense.weight"))?;
-            let out_b = self.file.tensor(&format!("vit.encoder.layer.{l}.output.dense.bias")).map(|w| w.as_f32()).transpose()?;
+            let out_b = crate::models::common::opt_f32(&self.file, &format!("vit.encoder.layer.{l}.output.dense.bias"))?;
             gemm(attn_proj, mlp_int, out_w, out_b, seq_len, h, inter, pool);
             vec_add_inplace(h_cur, attn_proj);
         }
 
-        let fln_w = self.file.tensor("vit.layernorm.weight").map(|w| w.as_f32()).transpose()?;
-        let fln_b = self.file.tensor("vit.layernorm.bias").map(|w| w.as_f32()).transpose()?;
+        let fln_w = crate::models::common::opt_f32(&self.file, "vit.layernorm.weight")?;
+        let fln_b = crate::models::common::opt_f32(&self.file, "vit.layernorm.bias")?;
         h_norm.copy_from_slice(h_cur);
         layernorm(h_cur, h_norm, fln_w, fln_b, seq_len, h, self.eps);
 
         let det_feats = &h_cur[(seq_len - num_det) * h..seq_len * h];
 
-        let cw0 = self.file.require_tensor("class_labels_classifier.layers.0.weight")?;
-        let cb0 = self.file.tensor("class_labels_classifier.layers.0.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(cls_h1, det_feats, cw0, cb0, num_det, h, h, pool);
-        for v in cls_h1.iter_mut() {
-            if *v < 0.0 {
-                *v = 0.0;
-            }
-        }
-        let cw1 = self.file.require_tensor("class_labels_classifier.layers.1.weight")?;
-        let cb1 = self.file.tensor("class_labels_classifier.layers.1.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(cls_h2, cls_h1, cw1, cb1, num_det, h, h, pool);
-        for v in cls_h2.iter_mut() {
-            if *v < 0.0 {
-                *v = 0.0;
-            }
-        }
-        let cw2 = self.file.require_tensor("class_labels_classifier.layers.2.weight")?;
-        let cb2 = self.file.tensor("class_labels_classifier.layers.2.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(cls_logits, cls_h2, cw2, cb2, num_det, 92, h, pool);
+        let run_mlp3 = |prefix: &str,
+                        out_dim: usize,
+                        h1: &mut [f32],
+                        h2: &mut [f32],
+                        out: &mut [f32]|
+         -> Result<()> {
+            let w0 = self.file.require_tensor(&format!("{prefix}.layers.0.weight"))?;
+            let b0 = crate::models::common::opt_f32(&self.file, &format!("{prefix}.layers.0.bias"))?;
+            gemm(h1, det_feats, w0, b0, num_det, h, h, pool);
+            crate::models::common::relu_inplace(h1);
+            let w1 = self.file.require_tensor(&format!("{prefix}.layers.1.weight"))?;
+            let b1 = crate::models::common::opt_f32(&self.file, &format!("{prefix}.layers.1.bias"))?;
+            gemm(h2, h1, w1, b1, num_det, h, h, pool);
+            crate::models::common::relu_inplace(h2);
+            let w2 = self.file.require_tensor(&format!("{prefix}.layers.2.weight"))?;
+            let b2 = crate::models::common::opt_f32(&self.file, &format!("{prefix}.layers.2.bias"))?;
+            gemm(out, h2, w2, b2, num_det, out_dim, h, pool);
+            Ok(())
+        };
 
-        let bw0 = self.file.require_tensor("bbox_predictor.layers.0.weight")?;
-        let bb0 = self.file.tensor("bbox_predictor.layers.0.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(box_h1, det_feats, bw0, bb0, num_det, h, h, pool);
-        for v in box_h1.iter_mut() {
-            if *v < 0.0 {
-                *v = 0.0;
-            }
-        }
-        let bw1 = self.file.require_tensor("bbox_predictor.layers.1.weight")?;
-        let bb1 = self.file.tensor("bbox_predictor.layers.1.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(box_h2, box_h1, bw1, bb1, num_det, h, h, pool);
-        for v in box_h2.iter_mut() {
-            if *v < 0.0 {
-                *v = 0.0;
-            }
-        }
-        let bw2 = self.file.require_tensor("bbox_predictor.layers.2.weight")?;
-        let bb2 = self.file.tensor("bbox_predictor.layers.2.bias").map(|w| w.as_f32()).transpose()?;
-        gemm(box_raw, box_h2, bw2, bb2, num_det, 4, h, pool);
-        for v in box_raw.iter_mut() {
-            *v = 1.0 / (1.0 + (-*v).exp());
-        }
+        run_mlp3("class_labels_classifier", 92, cls_h1, cls_h2, cls_logits)?;
+        run_mlp3("bbox_predictor", 4, box_h1, box_h2, box_raw)?;
+        crate::models::common::sigmoid_inplace(box_raw);
 
         let mut dets = Vec::new();
         for i in 0..num_det {
